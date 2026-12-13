@@ -13,6 +13,8 @@ use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
 use Doctrine\Persistence\ObjectManager;
+use Nowo\CookieConsentBundle\Controller\CookieConsentConfigApiController;
+use Nowo\CookieConsentBundle\Controller\CookieConsentConfigSettingsAdminController;
 use Nowo\CookieConsentBundle\Controller\CookieDefinitionAdminController;
 use Nowo\CookieConsentBundle\Entity\CookieConsentConfig;
 use Nowo\CookieConsentBundle\EventListener\CookieConsentConflictListener;
@@ -39,9 +41,9 @@ use Throwable;
 #[CoversClass(CookieConsentConflictListener::class)]
 final class CookieConsentConflictListenerTest extends TestCase
 {
-    private const ADMIN = 'Nowo\\CookieConsentBundle\\Controller\\CookieConsentConfigSettingsAdminController::section';
+    private const ADMIN = CookieConsentConfigSettingsAdminController::class . '::section';
 
-    private const PUBLIC = 'Nowo\\CookieConsentBundle\\Controller\\CookieConsentConfigApiController::getConfig';
+    private const PUBLIC = CookieConsentConfigApiController::class . '::getConfig';
 
     /**
      * @return iterable<string, array{0: Throwable}>

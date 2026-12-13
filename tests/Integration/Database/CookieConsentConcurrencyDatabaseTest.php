@@ -8,6 +8,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Nowo\CookieConsentBundle\Concurrency\StaleVersionException;
+use Nowo\CookieConsentBundle\Controller\CookieConsentConfigSettingsAdminController;
 use Nowo\CookieConsentBundle\Cookie\CookieHandler;
 use Nowo\CookieConsentBundle\Cookie\CookieLogger;
 use Nowo\CookieConsentBundle\Entity\CookieConsentConfig;
@@ -268,7 +269,7 @@ final class CookieConsentConcurrencyDatabaseTest extends TestCase
         self::assertInstanceOf(TransientStorageFailure::class, $failure);
 
         $request = Request::create('/admin/cookie-consent-config/2/settings/profile', 'POST');
-        $request->attributes->set('_controller', 'Nowo\\CookieConsentBundle\\Controller\\CookieConsentConfigSettingsAdminController::section');
+        $request->attributes->set('_controller', CookieConsentConfigSettingsAdminController::class . '::section');
         $event = new ExceptionEvent($this->createStub(HttpKernelInterface::class), $request, HttpKernelInterface::MAIN_REQUEST, $failure);
         (new CookieConsentConflictListener())->onException($event);
         $answer = $event->getThrowable();
