@@ -41,6 +41,7 @@
 - [Twig overrides](#twig-overrides)
 - [Twig helpers](#twig-helpers)
 - [Cold start / Site Backup](#cold-start--site-backup)
+- [Runtime settings (REQ-RUNTIME-004)](#runtime-settings-req-runtime-004)
 
 Extension alias: `nowo_cookie_consent`
 
@@ -853,3 +854,23 @@ Effects on the main request:
 If Doctrine is still unreachable, subscribers log at debug and soft-skip on `Doctrine\DBAL\Exception` / `Doctrine\ORM\Exception\ORMException` only.
 
 No bundle configuration keys are required when Site Backup already publishes `_nowo_site_backup_schema_exists`.
+
+## Runtime settings (REQ-RUNTIME-004)
+
+**None DB-capable through a settings port; both env-style keys are env-only, so the bundle has no
+`CookieConsentConfigProviderInterface`, no Instance Settings section and no `runtime_settings` option.** This is the
+documentation-only path of REQ-RUNTIME-004 (rule 6).
+
+The tunables of the consent banner (copy, layout, position, equal-weight buttons, overlay, bubble, per-locale texts and
+page profiles) already live in the database when `use_database_config: true`: the `CookieConsentConfig` and
+`CookieConsentConfigTranslation` entities, edited in the bundle's admin UI and read on every request. That store is the
+runtime-settings mechanism of this bundle; it is not duplicated by a second port.
+
+| Key | Type | Default | Secret | Env-only | Why env-only |
+| --- | --- | --- | --- | --- | --- |
+| `schema_ready_cache_ttl` | int, >= 0 | `60` | no | yes | tunes the probe that checks whether the consent config table exists, a check that must run **before** the database can be trusted (REQ-RUNTIME-004 rule 6: anything needed before the database is available). Reading its own lifetime from that table is circular. |
+| `fetch_config_via_api` | bool | `false` | no | yes | selects how the front-end receives its configuration (inline or through the public `GET /cookie-consent/config` route). It is wiring of the delivery path (renderer, Twig globals, script), decided when the container is built, and it exposes a public endpoint, so it is kept out of the database. |
+
+All other options (`use_database_config`, `doctrine.*`, `table_prefix`, `security.*`, `web_ui.*`, `personal_data.*`,
+`conflict_response.*`, cookie flags such as `http_only`) are wiring, storage selection or security controls and stay in
+configuration. The bundle owns no secret and makes no outbound request.

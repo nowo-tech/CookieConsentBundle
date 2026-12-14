@@ -106,6 +106,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- REQ-RUNTIME-004: new "Runtime settings" section in docs/CONFIGURATION.md. The two env-style keys are env-only
+  (`schema_ready_cache_ttl` tunes a probe that runs before the database is trusted; `fetch_config_via_api` is wiring of
+  the delivery path and exposes a public endpoint), and the banner tunables already live in the `CookieConsentConfig`
+  entities, so the bundle has no settings port and no `runtime_settings` option. No code change.
+
 ## [2.0.1] - 2026-12-13
 
 ### Changed
