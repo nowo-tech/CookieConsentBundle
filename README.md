@@ -114,7 +114,7 @@ See [Demo with FrankenPHP](docs/DEMO-FRANKENPHP.md) for development vs. producti
 | Language | Lines (approx.) | Command |
 | --- | --- | --- |
 | PHP | **99.69%** line coverage on `src/` (gate ≥99%; run `make test-coverage` to refresh). See [`docs/COVERAGE.md`](docs/COVERAGE.md). | `make test-coverage` |
-| TypeScript | **97.66%** lines (min of statements/branches/functions/lines: **91.31%**, gate ≥90%) | `make test-ts` |
+| TypeScript | **97.9%** lines (min of statements/branches/functions/lines: **91.91%**, gate ≥90%) | `make test-ts` |
 
 ```bash
 make test
