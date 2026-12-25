@@ -28,6 +28,11 @@ const HOST_PROPERTIES = new Set([
   // 1.23 (MUX-151)
   '--nowo-cc-font-family',
   '--nowo-cc-intro-lines-phone',
+  // 2.1 (bubble clearance)
+  '--nowo-cc-bubble-size',
+  '--nowo-cc-bubble-size-compact',
+  '--nowo-cc-bubble-clearance',
+  '--nowo-cc-bubble-clear-base-padding',
 ]);
 
 function declaredProperties(): Set<string> {
@@ -85,10 +90,10 @@ describe('cookie-consent.css custom properties', () => {
     );
     expect(css).not.toContain('calc(100dvh - 2rem)');
     expect(ruleBody('.nowo-cookie-consent__preferences-bubble--bottom-right {')).toContain(
-      'bottom: var(--nowo-cc-bubble-offset-bottom, 1.25rem);',
+      'bottom: calc(max(var(--nowo-cc-bubble-offset-bottom, 1.25rem), env(safe-area-inset-bottom, 0px) + 0.75rem) + var(--nowo-cc-bubble-clearance, 0px));',
     );
     expect(ruleBody('.nowo-cookie-consent__preferences-bubble--top-left {')).toContain(
-      'left: var(--nowo-cc-bubble-offset-inline, 1.25rem);',
+      'left: max(var(--nowo-cc-bubble-offset-inline, 1.25rem), env(safe-area-inset-left, 0px) + 0.75rem);',
     );
   });
 
@@ -166,5 +171,70 @@ describe('cookie-consent.css equal prominence (1.23, JD-L3)', () => {
     expect(rule).toContain('color: var(--nowo-cc-btn-primary-color);');
     expect(rule).toContain('font-weight: 600;');
     expect(css.indexOf('Equal prominence (1.23')).toBeGreaterThan(css.indexOf('@media (max-width: 639.98px) {'));
+  });
+});
+
+describe('cookie-consent.css preferences bubble clearance (2.1)', () => {
+  const compactStart = css.indexOf('@media (max-width: 479.98px) {');
+  const compact = css.slice(compactStart, css.indexOf('/*', compactStart));
+  const bubble = '.nowo-cookie-consent__preferences-bubble.nowo-cookie-consent__preferences-bubble {';
+
+  it('keeps the 4.25rem bubble by default and reads the size token', () => {
+    const body = ruleBody(bubble);
+    expect(body).toContain('height: var(--nowo-cc-bubble-size, 4.25rem);');
+    expect(body).toContain('width: var(--nowo-cc-bubble-size, 4.25rem);');
+    expect(body).not.toContain('display: none');
+  });
+
+  it('keeps every position clear of the safe area without double-counting a host offset', () => {
+    const sides: Record<string, string[]> = {
+      'bottom-right': ['bottom', 'right'],
+      'bottom-left': ['bottom', 'left'],
+      'top-right': ['top', 'right'],
+      'top-left': ['top', 'left'],
+    };
+    for (const [position, [block, inline]] of Object.entries(sides)) {
+      const body = ruleBody(`.nowo-cookie-consent__preferences-bubble--${position} {`);
+      expect(body).toContain(`env(safe-area-inset-${block}, 0px) + 0.75rem`);
+      expect(body).toContain(`env(safe-area-inset-${inline}, 0px) + 0.75rem`);
+      expect(body).toMatch(new RegExp(`${block}: (calc\\()?max\\(`));
+    }
+    // The clearance token only lifts bottom bubbles.
+    expect(ruleBody('.nowo-cookie-consent__preferences-bubble--top-right {')).not.toContain('clearance');
+  });
+
+  it('shrinks and tucks the bubble below 480px, never under a 44px target', () => {
+    expect(compactStart).toBeGreaterThan(-1);
+    expect(compact).toContain('height: var(--nowo-cc-bubble-size-compact, max(3rem, 44px));');
+    expect(compact).toContain('width: var(--nowo-cc-bubble-size-compact, max(3rem, 44px));');
+    expect(compact).toContain('max(var(--nowo-cc-bubble-offset-bottom, 0.75rem), env(safe-area-inset-bottom, 0px) + 0.5rem)');
+    // 3rem = 48px, floored at 44px even with a 62.5% root (WCAG 2.5.5; 2.5.8 AA asks 24px).
+    const reads = [...css.matchAll(/var\(--nowo-cc-bubble-size-compact, ([^)]*\))\)/g)].map((match) => match[1]);
+    expect(reads.length).toBeGreaterThan(0);
+    for (const fallback of reads) {
+      expect(fallback).toBe('max(3rem, 44px)');
+    }
+    expect(compact).not.toContain('display: none');
+    expect(compact).not.toContain('visibility');
+  });
+
+  it('reserves the bubble footprint on a page that opts in with data-nowo-cookie-consent-bubble="clear"', () => {
+    const clear = ruleBody("[data-nowo-cookie-consent-bubble='clear'] {");
+    expect(clear).toContain('--_nowo-cc-bubble-reserve: calc(var(--nowo-cc-bubble-size, 4.25rem)');
+    expect(clear).toContain(
+      'padding-block-end: calc(var(--nowo-cc-bubble-clear-base-padding, 0px) + var(--_nowo-cc-bubble-reserve));',
+    );
+    // On any element, so an element that is its own scroll container keeps focus clearance.
+    expect(clear).toContain('scroll-padding-block-end: var(--_nowo-cc-bubble-reserve);');
+    expect(css).not.toContain("html[data-nowo-cookie-consent-bubble='clear']");
+    expect(css).not.toMatch(/[^_]--nowo-cc-bubble-reserve/);
+    expect(compact).toContain('--_nowo-cc-bubble-reserve: calc(var(--nowo-cc-bubble-size-compact, max(3rem, 44px))');
+  });
+
+  it('never hides the bubble for clearance (equal prominence of withdrawal)', () => {
+    const start = css.indexOf(' * Bubble insets (2.1)');
+    const end = css.indexOf(' * Bubble while the modal is open (1.22)');
+    const block = css.slice(start, end);
+    expect(block).not.toMatch(/display:\s*none|visibility:\s*hidden|opacity:\s*0[;\s]/);
   });
 });

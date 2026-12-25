@@ -370,8 +370,12 @@ declares them: each is read with today's value as the fallback, so leaving them 
 | `--nowo-cc-panel-max-height` | `100dvh` minus both paddings | Cap of the dialog and panel: header and buttons stay in view, the middle scrolls |
 | `--nowo-cc-box-max-width` | `min(32rem, calc(100vw - 2rem))` | Width of the `box` layout |
 | `--nowo-cc-bubble-z-index` | `1040` | Stacking of the preferences bubble |
-| `--nowo-cc-bubble-offset-top` / `-bottom` | `1.25rem` | Distance of the bubble from the top / bottom edge |
-| `--nowo-cc-bubble-offset-inline` | `1.25rem` | Distance of the bubble from the left / right edge |
+| `--nowo-cc-bubble-offset-top` / `-bottom` | `1.25rem` (`0.75rem` below 480px) | Distance of the bubble from the top / bottom edge. 2.1: never less than the safe area + `0.75rem` (`0.5rem` below 480px) |
+| `--nowo-cc-bubble-offset-inline` | `1.25rem` (`0.75rem` below 480px) | Distance of the bubble from the left / right edge. 2.1: never less than the safe area + `0.75rem` (`0.5rem` below 480px) |
+| `--nowo-cc-bubble-size` | `4.25rem` | 2.1: width and height of the bubble at 480px and wider. Keep it at 44px or more (WCAG 2.5.5 touch target; WCAG 2.5.8 AA asks at least 24px) |
+| `--nowo-cc-bubble-size-compact` | `max(3rem, 44px)` (48px) | 2.1: bubble size below 480px. The fallback never goes below 44px, even with a small root font size (for example `html { font-size: 62.5% }`). Keep a value you set at 44px or more (WCAG 2.5.5; 2.5.8 AA asks at least 24px); `4.25rem` keeps the full size on phones |
+| `--nowo-cc-bubble-clearance` | `0px` | 2.1: extra lift of a **bottom** bubble, for example the height of a fixed bottom bar |
+| `--nowo-cc-bubble-clear-base-padding` | `0px` | 2.1: bottom padding of your own that a `data-nowo-cookie-consent-bubble="clear"` element keeps, added to the bubble footprint |
 | `--nowo-cc-bubble-shadow` | `0 4px 16px rgba(0, 0, 0, 0.12)` | Bubble shadow |
 | `--nowo-cc-bubble-icon-filter` | `none` | Filter on the bubble SVG (the icon sanitizer drops SVG `<filter>`, so a drop shadow goes here) |
 | `--nowo-cc-bubble-display-while-open` | `inline-flex` (visible) | `none` hides the bubble while the modal is open |
@@ -635,7 +639,52 @@ Keep the modal in the DOM after consent is saved:
 ```
 
 Position with `preferences_bubble_position`: `bottom-right` (default), `bottom-left`, `top-right`, or `top-left`.
-Offsets, stacking, shadow, and hiding the bubble while the modal is open: [Modal and bubble tokens](#modal-and-bubble-tokens).
+The names are physical: `bottom-right` stays on the right in right-to-left pages.
+Offsets, size, stacking, shadow, and hiding the bubble while the modal is open: [Modal and bubble tokens](#modal-and-bubble-tokens).
+
+### Keeping the bubble clear of page content
+
+2.1. The bubble is a fixed button, so it floats over whatever is under it. Three layers keep it out of the way, none
+of which hides it (withdrawing consent stays as easy to reach as giving it):
+
+1. **Safe area.** Every position keeps at least `0.75rem` from the notch, rounded corners and home indicator
+   (`env(safe-area-inset-*)`, on pages with `viewport-fit=cover`). The offset tokens still apply; the larger of the two
+   wins, so an offset that already adds the safe area is not counted twice, and an offset below `0.75rem` (including
+   `0`) is floored at the safe area + `0.75rem` (`0.5rem` below 480px).
+2. **Narrow viewports.** Below 480px the bubble is `max(3rem, 44px)` (48px; never under the 44px touch target of WCAG
+   2.5.5, which also clears the 24px minimum of WCAG 2.5.8 AA) and sits `0.75rem` from the edges. Tune with
+   `--nowo-cc-bubble-size-compact` and the offset tokens.
+3. **Page opt-in: `data-nowo-cookie-consent-bubble="clear"`.** Put it on `<html>` of pages whose last control sits at
+   the bottom of the page (login, sign-up, checkout). The kit sets `padding-block-end` to the bubble footprint (size +
+   bottom offset + clearance + `0.5rem`), so the page can scroll its last button above the bubble, and
+   `scroll-padding-block-end` to the same footprint, so the browser scrolls a focused field or button clear of the
+   bubble (WCAG 2.4.11). On another element (`<body>`, `<main>`, a scrolling form panel) the attribute does the same on
+   that element, so an element that is its own scroll container keeps the focus clearance too.
+   - `padding-block-end` **replaces the element's own bottom padding**. To keep yours, set
+     `--nowo-cc-bubble-clear-base-padding` on the element: the kit adds it through `calc()`.
+   - **Bottom positions only** (`bottom-right`, `bottom-left`). A `top-*` bubble is not covered: the attribute does not
+     know the position and reserves space at the bottom. For a top bubble over a header, use `--nowo-cc-bubble-offset-top`.
+
+Use `--nowo-cc-bubble-clearance` when something fixed sits at the bottom (a cookie-free bottom bar, a sticky footer):
+it lifts a bottom bubble above it, and the `clear` reserve grows with it.
+
+Example for auth pages (Twig layout of the login and sign-up pages):
+
+```twig
+{# templates/security/_layout.html.twig #}
+<!DOCTYPE html>
+<html lang="{{ app.request.locale }}" data-nowo-cookie-consent-bubble="clear">
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    …
+```
+
+```css
+/* Optional: a fixed bottom bar of 3.5rem on the same pages. */
+:root {
+  --nowo-cc-bubble-clearance: 3.5rem;
+}
+```
 
 Set `preferences_bubble_border_color` (hex, e.g. `#60fed2`) for the transparent bubble outline and cookie icon. With `use_database_config: true`, configure per profile via `CookieConsentConfig::preferencesBubbleBorderColor` in the admin settings form.
 

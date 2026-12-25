@@ -24,6 +24,7 @@ Regenerate with `make -C demo/symfony8 demo-screenshots` (REQ-DEMO-013).
 - [Cookie inventory admin](#cookie-inventory-admin)
 - [Profile settings admin (overlay, theme, layout)](#profile-settings-admin-overlay-theme-layout)
 - [Preferences bubble icon](#preferences-bubble-icon)
+- [Preferences bubble on auth and form pages](#preferences-bubble-on-auth-and-form-pages)
 - [AJAX submission](#ajax-submission)
 - [Consent logging](#consent-logging)
 - [GDPR erasure and export](#gdpr-erasure-and-export)
@@ -167,6 +168,23 @@ For a single-page editor (all sections at once), use `CookieConsentConfigFullSet
 ## Preferences bubble icon
 
 When the bubble is enabled, set custom markup in the admin **Bubble icon (HTML/SVG)** field or via `CookieConsentConfig::setPreferencesBubbleIcon()`. SVG and simple HTML (e.g. an emoji in a `<span class="nowo-cookie-consent__preferences-bubble-emoji">`) are supported; dangerous markup is rejected server-side. Leave empty for the default cookie SVG.
+
+
+## Preferences bubble on auth and form pages
+
+2.1. When the bubble covers the last button of a page (a login page with several provider buttons on a phone), mark
+the page so the kit keeps the bubble clear of it. The bubble only moves or shrinks; it stays visible and focusable.
+
+```twig
+<html lang="{{ app.request.locale }}" data-nowo-cookie-consent-bubble="clear">
+```
+
+The kit sets the element's `padding-block-end` (replacing its own bottom padding; keep yours with
+`--nowo-cc-bubble-clear-base-padding`) to the bubble footprint, so the last button scrolls above it, and its
+`scroll-padding-block-end`, so focused fields are scrolled clear of it. Bottom positions only. Below 480px the bubble
+is 48px (never under 44px) and tucked to the corner by default. Tokens, the safe area and the
+`--nowo-cc-bubble-clearance` lift for fixed bottom bars: CONFIGURATION
+"[Keeping the bubble clear of page content](CONFIGURATION.md#keeping-the-bubble-clear-of-page-content)".
 
 ## AJAX submission
 
