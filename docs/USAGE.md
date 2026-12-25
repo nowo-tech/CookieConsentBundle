@@ -179,8 +179,10 @@ the page so the kit keeps the bubble clear of it. The bubble only moves or shrin
 <html lang="{{ app.request.locale }}" data-nowo-cookie-consent-bubble="clear">
 ```
 
-The page gets end padding the size of the bubble footprint, so the last button scrolls above it, and focused fields are
-scrolled clear of it. Below 480px the bubble is 48px and tucked to the corner by default. Tokens, the safe area and the
+The kit sets the element's `padding-block-end` (replacing its own bottom padding; keep yours with
+`--nowo-cc-bubble-clear-base-padding`) to the bubble footprint, so the last button scrolls above it, and its
+`scroll-padding-block-end`, so focused fields are scrolled clear of it. Bottom positions only. Below 480px the bubble
+is 48px (never under 44px) and tucked to the corner by default. Tokens, the safe area and the
 `--nowo-cc-bubble-clearance` lift for fixed bottom bars: CONFIGURATION
 "[Keeping the bubble clear of page content](CONFIGURATION.md#keeping-the-bubble-clear-of-page-content)".
 

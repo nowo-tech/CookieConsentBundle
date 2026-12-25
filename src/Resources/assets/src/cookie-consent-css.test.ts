@@ -32,6 +32,7 @@ const HOST_PROPERTIES = new Set([
   '--nowo-cc-bubble-size',
   '--nowo-cc-bubble-size-compact',
   '--nowo-cc-bubble-clearance',
+  '--nowo-cc-bubble-clear-base-padding',
 ]);
 
 function declaredProperties(): Set<string> {
@@ -204,24 +205,30 @@ describe('cookie-consent.css preferences bubble clearance (2.1)', () => {
 
   it('shrinks and tucks the bubble below 480px, never under a 44px target', () => {
     expect(compactStart).toBeGreaterThan(-1);
-    expect(compact).toContain('height: var(--nowo-cc-bubble-size-compact, 3rem);');
-    expect(compact).toContain('width: var(--nowo-cc-bubble-size-compact, 3rem);');
+    expect(compact).toContain('height: var(--nowo-cc-bubble-size-compact, max(3rem, 44px));');
+    expect(compact).toContain('width: var(--nowo-cc-bubble-size-compact, max(3rem, 44px));');
     expect(compact).toContain('max(var(--nowo-cc-bubble-offset-bottom, 0.75rem), env(safe-area-inset-bottom, 0px) + 0.5rem)');
-    // 3rem = 48px >= 44px (WCAG 2.5.5).
-    const fallback = Number(/--nowo-cc-bubble-size-compact, ([0-9.]+)rem/.exec(compact)?.[1]);
-    expect(fallback * 16).toBeGreaterThanOrEqual(44);
+    // 3rem = 48px, floored at 44px even with a 62.5% root (WCAG 2.5.5; 2.5.8 AA asks 24px).
+    const reads = [...css.matchAll(/var\(--nowo-cc-bubble-size-compact, ([^)]*\))\)/g)].map((match) => match[1]);
+    expect(reads.length).toBeGreaterThan(0);
+    for (const fallback of reads) {
+      expect(fallback).toBe('max(3rem, 44px)');
+    }
     expect(compact).not.toContain('display: none');
     expect(compact).not.toContain('visibility');
   });
 
   it('reserves the bubble footprint on a page that opts in with data-nowo-cookie-consent-bubble="clear"', () => {
     const clear = ruleBody("[data-nowo-cookie-consent-bubble='clear'] {");
-    expect(clear).toContain('--nowo-cc-bubble-reserve: calc(var(--nowo-cc-bubble-size, 4.25rem)');
-    expect(clear).toContain('padding-block-end: var(--nowo-cc-bubble-reserve);');
-    expect(ruleBody("html[data-nowo-cookie-consent-bubble='clear'] {")).toContain(
-      'scroll-padding-block-end: var(--nowo-cc-bubble-reserve);',
+    expect(clear).toContain('--_nowo-cc-bubble-reserve: calc(var(--nowo-cc-bubble-size, 4.25rem)');
+    expect(clear).toContain(
+      'padding-block-end: calc(var(--nowo-cc-bubble-clear-base-padding, 0px) + var(--_nowo-cc-bubble-reserve));',
     );
-    expect(compact).toContain('--nowo-cc-bubble-reserve: calc(var(--nowo-cc-bubble-size-compact, 3rem)');
+    // On any element, so an element that is its own scroll container keeps focus clearance.
+    expect(clear).toContain('scroll-padding-block-end: var(--_nowo-cc-bubble-reserve);');
+    expect(css).not.toContain("html[data-nowo-cookie-consent-bubble='clear']");
+    expect(css).not.toMatch(/[^_]--nowo-cc-bubble-reserve/);
+    expect(compact).toContain('--_nowo-cc-bubble-reserve: calc(var(--nowo-cc-bubble-size-compact, max(3rem, 44px))');
   });
 
   it('never hides the bubble for clearance (equal prominence of withdrawal)', () => {

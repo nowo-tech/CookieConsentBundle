@@ -109,17 +109,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Preferences bubble clearance (2.1, reported by Beacon: on a 390px login page the bubble covered the last provider
-  button). `data-nowo-cookie-consent-bubble="clear"` on `<html>` (or another element) reserves the bubble footprint as
-  block-end padding (and, on `<html>`, as scroll padding, so focused controls scroll clear of the bubble, WCAG 2.4.11).
-  New host tokens `--nowo-cc-bubble-size` (default `4.25rem`), `--nowo-cc-bubble-size-compact` (default `3rem`) and
-  `--nowo-cc-bubble-clearance` (default `0px`, lifts a bottom bubble above a fixed bottom bar). The bubble is never
+  button). `data-nowo-cookie-consent-bubble="clear"` on `<html>` (or another element) sets `padding-block-end`
+  (replacing the element's own bottom padding) and `scroll-padding-block-end` to the bubble footprint, so the last
+  button scrolls above a bottom bubble and focused controls scroll clear of it (WCAG 2.4.11). Bottom positions only.
+  New host tokens `--nowo-cc-bubble-size` (default `4.25rem`), `--nowo-cc-bubble-size-compact` (default
+  `max(3rem, 44px)`), `--nowo-cc-bubble-clearance` (default `0px`, lifts a bottom bubble above a fixed bottom bar) and
+  `--nowo-cc-bubble-clear-base-padding` (default `0px`, bottom padding the element keeps). The bubble is never
   hidden by these: it only moves or shrinks and stays focusable.
 
 ### Changed
 
 - Preferences bubble: every position keeps at least `0.75rem` from the safe area (`env(safe-area-inset-*)`), without
-  adding it twice to an offset that already includes it. Below 480px the bubble is `3rem` (48px, above the 44px touch
-  target) and `0.75rem` from the edges; host offset tokens still win. See UPGRADING "To 2.1.0".
+  adding it twice to an offset that already includes it; offsets below `0.75rem` are floored there. Below 480px the
+  bubble is `max(3rem, 44px)` (48px, never under the 44px touch target of WCAG 2.5.5; WCAG 2.5.8 AA asks 24px) and
+  `0.75rem` from the edges; host offset tokens still win. See UPGRADING "To 2.1.0".
 
 ### Documentation
 

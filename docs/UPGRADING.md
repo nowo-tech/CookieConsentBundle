@@ -172,12 +172,17 @@ No configuration or code change is required. What changes on screen, and how to 
 - **Safe area.** On pages with `viewport-fit=cover`, the preferences bubble keeps at least `0.75rem` from the notch and
   home indicator. If your `--nowo-cc-bubble-offset-*` tokens already add `env(safe-area-inset-*)`, nothing moves: the
   larger value wins, it is not added twice.
-- **Phones.** Below 480px the bubble is `3rem` (48px, was `4.25rem`) and `0.75rem` from the edges (was `1.25rem`).
+- **Offset floor.** Because the larger value wins, an offset token below `0.75rem` (including `0`, a bubble flush
+  with the edge) is now floored at the safe area + `0.75rem` (`0.5rem` below 480px). Without a notch that is `0.75rem`
+  (`0.5rem` below 480px).
+- **Phones.** Below 480px the bubble is `max(3rem, 44px)` (48px, never under 44px; was `4.25rem`) and `0.75rem` from the edges (was `1.25rem`).
   Offset tokens you set still win. To keep the full size, set `--nowo-cc-bubble-size-compact: 4.25rem;` on `:root`.
   If you style a custom icon by pixel size, check it at 48px.
 - **New opt-in.** `data-nowo-cookie-consent-bubble="clear"` on `<html>` (or on another element) reserves the bubble
-  footprint at the end of the page, so the last button of a login or checkout page can scroll above the bubble. New
-  tokens: `--nowo-cc-bubble-size`, `--nowo-cc-bubble-size-compact`, `--nowo-cc-bubble-clearance`. See CONFIGURATION
+  footprint at the end of the page (it sets `padding-block-end`, replacing the element's own bottom padding, and
+  `scroll-padding-block-end`), so the last button of a login or checkout page can scroll above the bubble. Bottom
+  positions only. New tokens: `--nowo-cc-bubble-size`, `--nowo-cc-bubble-size-compact`, `--nowo-cc-bubble-clearance`,
+  `--nowo-cc-bubble-clear-base-padding`. See CONFIGURATION
   "Keeping the bubble clear of page content".
 - If you serve the stylesheet yourself (`link[data-nowo-cookie-consent-css]`), refresh it from
   `public/bundles/nowocookieconsent/` (`assets:install`).
