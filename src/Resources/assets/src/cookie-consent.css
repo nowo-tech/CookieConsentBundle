@@ -1318,13 +1318,13 @@ html[data-theme='dark'] .nowo-cookie-consent.nowo-cookie-consent--dark-mode {
   color: var(--nowo-cc-bubble-accent, var(--nowo-cc-btn-primary-bg, #30363c));
   cursor: pointer;
   display: inline-flex;
-  height: 4.25rem;
+  height: var(--nowo-cc-bubble-size, 4.25rem);
   justify-content: center;
   overflow: hidden;
   padding: 0;
   position: fixed;
   transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
-  width: 4.25rem;
+  width: var(--nowo-cc-bubble-size, 4.25rem);
   z-index: var(--nowo-cc-bubble-z-index, 1040);
 }
 
@@ -1342,9 +1342,9 @@ html[data-theme='dark'] .nowo-cookie-consent.nowo-cookie-consent--dark-mode {
   align-items: center;
   display: flex;
   flex-shrink: 0;
-  height: 3.95rem;
+  height: calc(var(--nowo-cc-bubble-size, 4.25rem) - 0.3rem);
   justify-content: center;
-  width: 3.95rem;
+  width: calc(var(--nowo-cc-bubble-size, 4.25rem) - 0.3rem);
 }
 
 .nowo-cookie-consent__preferences-bubble .nowo-cookie-consent__preferences-bubble-svg {
@@ -1363,24 +1363,92 @@ html[data-theme='dark'] .nowo-cookie-consent.nowo-cookie-consent--dark-mode {
   line-height: 1;
 }
 
+/*
+ * Bubble insets (2.1). The offset tokens keep their 1.25rem fallback; on devices with a notch or home indicator (page
+ * with viewport-fit=cover) the bubble stays at least 0.75rem clear of the safe area. max() never adds the safe area on
+ * top of an offset that already includes it. --nowo-cc-bubble-clearance (host token, fallback 0px) lifts a bottom
+ * bubble above a fixed footer or bottom bar. Sides stay physical: the position names are physical (bottom-right is
+ * right in RTL too).
+ */
 .nowo-cookie-consent__preferences-bubble--bottom-right {
-  bottom: var(--nowo-cc-bubble-offset-bottom, 1.25rem);
-  right: var(--nowo-cc-bubble-offset-inline, 1.25rem);
+  bottom: calc(max(var(--nowo-cc-bubble-offset-bottom, 1.25rem), env(safe-area-inset-bottom, 0px) + 0.75rem) + var(--nowo-cc-bubble-clearance, 0px));
+  right: max(var(--nowo-cc-bubble-offset-inline, 1.25rem), env(safe-area-inset-right, 0px) + 0.75rem);
 }
 
 .nowo-cookie-consent__preferences-bubble--bottom-left {
-  bottom: var(--nowo-cc-bubble-offset-bottom, 1.25rem);
-  left: var(--nowo-cc-bubble-offset-inline, 1.25rem);
+  bottom: calc(max(var(--nowo-cc-bubble-offset-bottom, 1.25rem), env(safe-area-inset-bottom, 0px) + 0.75rem) + var(--nowo-cc-bubble-clearance, 0px));
+  left: max(var(--nowo-cc-bubble-offset-inline, 1.25rem), env(safe-area-inset-left, 0px) + 0.75rem);
 }
 
 .nowo-cookie-consent__preferences-bubble--top-right {
-  right: var(--nowo-cc-bubble-offset-inline, 1.25rem);
-  top: var(--nowo-cc-bubble-offset-top, 1.25rem);
+  right: max(var(--nowo-cc-bubble-offset-inline, 1.25rem), env(safe-area-inset-right, 0px) + 0.75rem);
+  top: max(var(--nowo-cc-bubble-offset-top, 1.25rem), env(safe-area-inset-top, 0px) + 0.75rem);
 }
 
 .nowo-cookie-consent__preferences-bubble--top-left {
-  left: var(--nowo-cc-bubble-offset-inline, 1.25rem);
-  top: var(--nowo-cc-bubble-offset-top, 1.25rem);
+  left: max(var(--nowo-cc-bubble-offset-inline, 1.25rem), env(safe-area-inset-left, 0px) + 0.75rem);
+  top: max(var(--nowo-cc-bubble-offset-top, 1.25rem), env(safe-area-inset-top, 0px) + 0.75rem);
+}
+
+/*
+ * Keep the bubble clear of page content (2.1). A page sets data-nowo-cookie-consent-bubble="clear" (on <html>, or on
+ * the element whose end should stay clear, such as <body> or <main>). The kit adds the bubble footprint as block-end
+ * padding, so the last form action can always scroll above a bottom bubble, and on <html> also as scroll padding, so
+ * keyboard focus is scrolled clear of it (WCAG 2.4.11). The bubble is never hidden: it stays visible and focusable.
+ */
+[data-nowo-cookie-consent-bubble='clear'] {
+  --nowo-cc-bubble-reserve: calc(var(--nowo-cc-bubble-size, 4.25rem) + max(var(--nowo-cc-bubble-offset-bottom, 1.25rem), env(safe-area-inset-bottom, 0px) + 0.75rem) + var(--nowo-cc-bubble-clearance, 0px) + 0.5rem);
+  padding-block-end: var(--nowo-cc-bubble-reserve);
+}
+
+html[data-nowo-cookie-consent-bubble='clear'] {
+  scroll-padding-block-end: var(--nowo-cc-bubble-reserve);
+}
+
+/*
+ * Narrow viewports (2.1). Below 480px the bubble is smaller (--nowo-cc-bubble-size-compact, fallback 3rem = 48px, above
+ * the 44px touch target of WCAG 2.5.5) and tucked closer to the edge (offset fallbacks 0.75rem, safe area + 0.5rem).
+ * The bubble is position: fixed, so it follows the viewport, not a container: a media query, not a container query.
+ * Host offset tokens still win. Set --nowo-cc-bubble-size-compact to 4.25rem to keep the full size on phones.
+ */
+@media (max-width: 479.98px) {
+  .nowo-cookie-consent__preferences-bubble.nowo-cookie-consent__preferences-bubble {
+    height: var(--nowo-cc-bubble-size-compact, 3rem);
+    width: var(--nowo-cc-bubble-size-compact, 3rem);
+  }
+
+  .nowo-cookie-consent__preferences-bubble .nowo-cookie-consent__preferences-bubble-icon {
+    height: calc(var(--nowo-cc-bubble-size-compact, 3rem) - 0.25rem);
+    width: calc(var(--nowo-cc-bubble-size-compact, 3rem) - 0.25rem);
+  }
+
+  .nowo-cookie-consent__preferences-bubble-emoji {
+    font-size: 1.35rem;
+  }
+
+  .nowo-cookie-consent__preferences-bubble--bottom-right {
+    bottom: calc(max(var(--nowo-cc-bubble-offset-bottom, 0.75rem), env(safe-area-inset-bottom, 0px) + 0.5rem) + var(--nowo-cc-bubble-clearance, 0px));
+    right: max(var(--nowo-cc-bubble-offset-inline, 0.75rem), env(safe-area-inset-right, 0px) + 0.5rem);
+  }
+
+  .nowo-cookie-consent__preferences-bubble--bottom-left {
+    bottom: calc(max(var(--nowo-cc-bubble-offset-bottom, 0.75rem), env(safe-area-inset-bottom, 0px) + 0.5rem) + var(--nowo-cc-bubble-clearance, 0px));
+    left: max(var(--nowo-cc-bubble-offset-inline, 0.75rem), env(safe-area-inset-left, 0px) + 0.5rem);
+  }
+
+  .nowo-cookie-consent__preferences-bubble--top-right {
+    right: max(var(--nowo-cc-bubble-offset-inline, 0.75rem), env(safe-area-inset-right, 0px) + 0.5rem);
+    top: max(var(--nowo-cc-bubble-offset-top, 0.75rem), env(safe-area-inset-top, 0px) + 0.5rem);
+  }
+
+  .nowo-cookie-consent__preferences-bubble--top-left {
+    left: max(var(--nowo-cc-bubble-offset-inline, 0.75rem), env(safe-area-inset-left, 0px) + 0.5rem);
+    top: max(var(--nowo-cc-bubble-offset-top, 0.75rem), env(safe-area-inset-top, 0px) + 0.5rem);
+  }
+
+  [data-nowo-cookie-consent-bubble='clear'] {
+    --nowo-cc-bubble-reserve: calc(var(--nowo-cc-bubble-size-compact, 3rem) + max(var(--nowo-cc-bubble-offset-bottom, 0.75rem), env(safe-area-inset-bottom, 0px) + 0.5rem) + var(--nowo-cc-bubble-clearance, 0px) + 0.5rem);
+  }
 }
 
 /*

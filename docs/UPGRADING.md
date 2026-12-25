@@ -2,6 +2,7 @@
 
 ## Table of contents
 
+- [To 2.1.0](#to-210)
 - [To 2.0.0](#to-200)
   - [Before you upgrade](#before-you-upgrade)
   - [The private entity manager is the only mode on your default manager](#the-private-entity-manager-is-the-only-mode-on-your-default-manager)
@@ -163,6 +164,23 @@
   - [Breaking changes](#breaking-changes-19)
 - [Future versions](#future-versions)
 - [Getting help](#getting-help)
+
+## To 2.1.0
+
+No configuration or code change is required. What changes on screen, and how to keep the old look:
+
+- **Safe area.** On pages with `viewport-fit=cover`, the preferences bubble keeps at least `0.75rem` from the notch and
+  home indicator. If your `--nowo-cc-bubble-offset-*` tokens already add `env(safe-area-inset-*)`, nothing moves: the
+  larger value wins, it is not added twice.
+- **Phones.** Below 480px the bubble is `3rem` (48px, was `4.25rem`) and `0.75rem` from the edges (was `1.25rem`).
+  Offset tokens you set still win. To keep the full size, set `--nowo-cc-bubble-size-compact: 4.25rem;` on `:root`.
+  If you style a custom icon by pixel size, check it at 48px.
+- **New opt-in.** `data-nowo-cookie-consent-bubble="clear"` on `<html>` (or on another element) reserves the bubble
+  footprint at the end of the page, so the last button of a login or checkout page can scroll above the bubble. New
+  tokens: `--nowo-cc-bubble-size`, `--nowo-cc-bubble-size-compact`, `--nowo-cc-bubble-clearance`. See CONFIGURATION
+  "Keeping the bubble clear of page content".
+- If you serve the stylesheet yourself (`link[data-nowo-cookie-consent-css]`), refresh it from
+  `public/bundles/nowocookieconsent/` (`assets:install`).
 
 ## To 2.0.0
 
