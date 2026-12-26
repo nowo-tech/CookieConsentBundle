@@ -2,6 +2,7 @@
 
 ## Table of contents
 
+- [To 2.3.0](#to-230)
 - [To 2.2.1](#to-221)
 - [To 2.2.0](#to-220)
 - [To 2.1.0](#to-210)
@@ -166,6 +167,26 @@
   - [Breaking changes](#breaking-changes-19)
 - [Future versions](#future-versions)
 - [Getting help](#getting-help)
+
+## To 2.3.0
+
+No configuration or code change is required: with the default `web_ui.route_prefix` (`/cookie-consent-config`) the
+bundle routes are the 2.2.1 routes.
+
+- **`routing.yaml` uses a route loader.** It now imports `{resource: ., type: nowo_cookie_consent}` instead of the
+  controller directory with `type: attribute`. Hosts that import `@NowoCookieConsentBundle/Resources/config/routing.yaml`
+  (the documented way) change nothing. A host that imported the controller directory itself keeps working but does not
+  get `web_ui.route_prefix`.
+- **Moving the admin pages (optional).** Set `web_ui.route_prefix`, e.g. `/developer/interface/cookies`. It is
+  build-time: a literal path (no `%env()%`, which fails the build); clear the cache after changing it. Route names do not
+  change. Update `access_control`: add the new path and keep the old one while `web_ui.route_prefix_redirects` is on
+  (the redirects pass the bundle access check too). Bookmarks of the old paths get 301 (GET/HEAD) or 308 (POST); set
+  `route_prefix_redirects: false` to answer 404 on them instead. See
+  [CONFIGURATION — Admin route prefix](CONFIGURATION.md#admin-route-prefix).
+- **Runtime motion off (optional).** `data-nowo-cc-motion="none"` on `<html>` (or `--nowo-cc-motion: none` where
+  style queries are supported) turns the illustration motion and the ornament off at runtime. See
+  [CONFIGURATION — Runtime motion off](CONFIGURATION.md#runtime-motion-off). If you used the attribute name for
+  something else, rename it.
 
 ## To 2.2.1
 

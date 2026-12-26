@@ -39,8 +39,10 @@
   - [Illustration provider (port)](#illustration-provider-port)
   - [Markup hooks](#markup-hooks)
   - [Motion and ornaments](#motion-and-ornaments)
+  - [Runtime motion off](#runtime-motion-off)
 - [Config API (GET)](#config-api-get)
 - [Admin Web UI](#admin-web-ui)
+  - [Admin route prefix](#admin-route-prefix)
 - [Admin security](#admin-security)
 - [FormKit profile (REQ-TWIG-005)](#formkit-profile-req-twig-005)
 - [Twig overrides](#twig-overrides)
@@ -219,7 +221,7 @@ nowo_cookie_consent:
 | `preferences_bubble_icon` | `null` | Custom inline SVG / simple HTML, allowlist-sanitized |
 | `preference_sections` | `[]` | Optional grouping of the preferences step (see below) |
 | `illustration.provider` | `null` | 2.2: service id of a `CookieConsentIllustrationProviderInterface` (see [Illustrations](#illustrations)) |
-| `illustration.motion` | `none` | 2.2: `subtle` = one pop of the bubble picture after the consent choice and a 2px hover/focus lift; nothing under reduced motion |
+| `illustration.motion` | `none` | 2.2: `subtle` = one pop of the bubble picture after the consent choice and a 2px hover/focus lift; nothing under reduced motion. 2.3: turn it off at runtime with `html[data-nowo-cc-motion="none"]` (see [Runtime motion off](#runtime-motion-off)) |
 | `illustration.bubble.*` | `src`/`src_dark`/`ornament` `null`, `width`/`height` `192` | 2.2: picture inside the bubble ring (replaces the icon; always decorative) |
 | `illustration.modal.*` | `enabled: false`, `src`/`src_dark`/`ornament` `null`, `alt: ''`, `width`/`height` `336` | 2.2: picture in the consent modal header, before the title |
 
@@ -242,6 +244,8 @@ nowo_cookie_consent:
 | `web_ui.layout_template` | `null` | Per-bundle layout override; `null` = UiKit `nowo_ui_kit.layouts.admin` (REQ-UI-003) |
 | `web_ui.templates.<page>` | `{}` | Per-page template override: `cookie_definition_index`, `cookie_definition_form`, `settings` |
 | `web_ui.list_page_size` | `20` | Page size of admin lists |
+| `web_ui.route_prefix` | `/cookie-consent-config` | 2.3: path prefix of the admin pages (see [Admin route prefix](#admin-route-prefix)); build-time, no `%env()%` |
+| `web_ui.route_prefix_redirects` | `true` | 2.3: with another prefix, the old paths redirect (301 / 308) after the same access check |
 | `security.access_checker` | `null` | Service id implementing `CookieConsentAccessCheckerInterface` |
 | `security.access_roles` | `[ROLE_ADMIN]` | Roles allowed in the admin (empty = deny) |
 | `security.allow_unauthenticated` | `false` | Demo/dev only |
@@ -899,6 +903,33 @@ references, honour `@media (prefers-reduced-motion: reduce)` inside the SVG, and
 (no endless loop: the visitor has no pause control). Safety net: the bundle hides the ornament layer under
 `prefers-reduced-motion: reduce` and `html[data-motion='reduce']` (it is lazy, so it is not fetched either).
 
+### Runtime motion off
+
+*2.3.0, public API.* `illustration.motion` is the build-time choice (`none` | `subtle`). A page, a theme or a per-user
+"animations" setting can turn the illustration motion off **at runtime**, without a rebuild and without touching the
+kit's classes:
+
+```html
+<html data-nowo-cc-motion="none">
+```
+
+- **Primary hook: the attribute** `data-nowo-cc-motion="none"` on `<html>`. Pure CSS, every browser. With it there is
+  no pop after the consent choice, no hover / focus lift, no transition on the frame, and the ornament layer is hidden
+  (it is lazy, so it is not fetched while the attribute is set at first render). Any other value, or no attribute,
+  keeps `illustration.motion`.
+- **Token: `--nowo-cc-motion: none`** on `:root` (or any ancestor of the bubble and the modal) does the same through a
+  CSS container style query (`@container style(--nowo-cc-motion: none)`). It is a progressive enhancement: browsers
+  without style queries (Baseline newly available in 2026) ignore it and keep the motion, so use the attribute when the
+  switch must hold everywhere. The kit never declares the token.
+- Set either from the server (first render, so nothing ever moves) or from a script when the user flips the setting;
+  removing it turns the motion back on for the next consent choice. The bundle script settles a frame at once when the
+  stylesheet gives it no animation, so turning motion back on never plays a stale pop.
+- Reduced motion is unchanged: `prefers-reduced-motion: reduce` and `html[data-motion='reduce']` still stop the frame
+  and hide the ornament, whatever `data-nowo-cc-motion` says. The modal's own short open / close fade is not part of
+  this switch (it follows `disable_transitions` and reduced motion as before).
+- Nothing changes for consent: the bubble stays a visible, labelled button, so withdrawing consent stays as easy as
+  giving it.
+
 ## Config API (GET)
 
 When `fetch_config_via_api` is `true`, the bundle exposes JSON endpoints for client-side modal configuration:
@@ -949,8 +980,9 @@ blocks and view-model fields: [TEMPLATES.md](TEMPLATES.md).
 | `web_ui.templates.<page>` | `{}` | Per-page template (`cookie_definition_index`, `cookie_definition_form`, `settings`): a thin template extending `@!NowoCookieConsentBundle/…` that overrides a data block. Unknown pages fail at compile time |
 | `web_ui.list_page_size` | `20` | Page size for cookie definition admin lists |
 
-Admin routes are always mounted under `/cookie-consent-config`: move them with the `prefix` option when importing
-`@NowoCookieConsentBundle/Resources/config/routing.yaml`, and protect the final path with `access_control`. The keys
+Admin routes are mounted under `web_ui.route_prefix` (default `/cookie-consent-config`, see
+[Admin route prefix](#admin-route-prefix)) inside the import of `@NowoCookieConsentBundle/Resources/config/routing.yaml`;
+protect the final path with `access_control`. The keys
 `web_ui.path_prefix`, `web_ui.css_framework`, `web_ui.icon_set` and `web_ui.chrome` were removed in 2.0 (a host config
 that still sets one fails the build with its replacement; see [UPGRADING](UPGRADING.md#removed)).
 
@@ -987,6 +1019,40 @@ nowo_cookie_consent:
         # layout_template: 'layouts/cookie_admin.html.twig'   # only to differ from nowo_ui_kit.layouts.admin
 ```
 
+### Admin route prefix
+
+*2.3.0.* The six admin routes (cookie list, new, edit, delete; settings entry and settings section) live under
+`web_ui.route_prefix`. Route names do not change, so `path('nowo_cookie_consent_cookie_definitions_index', …)` and the
+area navigation follow the prefix by themselves.
+
+```yaml
+# config/packages/nowo_cookie_consent.yaml
+nowo_cookie_consent:
+    web_ui:
+        route_prefix: /developer/interface/cookies   # default /cookie-consent-config
+        # route_prefix_redirects: true               # default: the old paths redirect
+```
+
+- **Default.** With `/cookie-consent-config` the routes are exactly those of 2.2.1 (names, paths, methods and
+  requirements; a snapshot test guards it) and no redirect route is added.
+- **Build time.** The prefix is read when the container is built and the routes are dumped once, so it must be a
+  literal: a leading slash, one or more lowercase kebab-case segments (`[a-z0-9]` words joined by single `-`), no
+  trailing slash, no `{placeholders}`. `%env()%` fails the build with a message; so does any other value. Changing it
+  needs a cache clear (in debug mode the route cache refreshes on its own).
+- **Relative to the import.** The host's `prefix:` on the routing.yaml import still applies in front: `prefix: /admin`
+  plus `route_prefix: /cookies` gives `/admin/cookies/{configId}/cookies`. Import with the `nowo_cookie_consent` loader
+  through routing.yaml (importing the controller directory with `type: attribute` yourself bypasses the prefix).
+- **Redirects of the old paths** (unless `route_prefix_redirects: false`): each moved route gets a redirect route on its
+  old path (`nowo_cookie_consent_prefix_redirect.<route name>`) with the same methods and requirements, at the lowest
+  priority, so any host route on the same path wins. It answers **301** for `GET` / `HEAD` and **308** for `POST` (method
+  and body kept), keeps the query string and the path parameters (including the variables of the host import prefix,
+  e.g. `/{_locale}` or `/{_area}`), and generates the target by route name (a host `name_prefix` is kept). Before
+  redirecting it passes the **same access check** as the old pages (`CookieConsentAdminAccessSubscriber`, plus your
+  firewall): an anonymous visitor learns nothing from it, and with `web_ui.enabled: false` it answers 404. Redirecting
+  an authorized user to a protected page is fine. With `route_prefix_redirects: false` the old paths answer 404.
+- **Security.** Move your `access_control` rule to the new prefix, and keep one on the old prefix while redirects are on
+  (see [SECURITY.md](SECURITY.md)).
+
 The bundle ships no admin layout. UiKit's `layout/admin.html.twig` loads `nowo-ui.css` and the UiKit scripts from the
 `nowo_ui_kit` asset package; load your CSS framework in your own layout (see the demos: `demo/symfony8` Bootstrap,
 `demo/symfony8-tailwind` Tailwind).
@@ -1001,13 +1067,16 @@ nowo_cookie_consent:
         allow_unauthenticated: false
 ```
 
-Also lock the path in the host firewall:
+Also lock the path in the host firewall. The rule follows `web_ui.route_prefix` (and your import `prefix`):
 
 ```yaml
 # config/packages/security.yaml
 security:
     access_control:
-        - { path: ^/cookie-consent-config, roles: ROLE_ADMIN }
+        - { path: ^/cookie-consent-config, roles: ROLE_ADMIN }            # default route_prefix
+        # route_prefix: /developer/interface/cookies (2.3) — the new path, plus the old one while redirects are on:
+        # - { path: ^/developer/interface/cookies, roles: ROLE_ADMIN }
+        # - { path: ^/cookie-consent-config, roles: ROLE_ADMIN }
 ```
 
 `allow_unauthenticated: true` is for demos/CI only. Production must keep it `false` and require `symfony/security-bundle`. The default `CookieConsentAccessCheckerInterface` implementation grants access when any configured role is granted; set a custom `security.access_checker` service id to replace it.
