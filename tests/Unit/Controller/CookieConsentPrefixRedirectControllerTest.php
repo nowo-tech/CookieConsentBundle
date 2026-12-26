@@ -10,11 +10,10 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Generator\UrlGenerator;
-use Symfony\Component\Routing\Matcher\UrlMatcher;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Routing\RequestContext;
 use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
-use Symfony\Component\Routing\RouterInterface;
 
 final class CookieConsentPrefixRedirectControllerTest extends TestCase
 {
@@ -22,7 +21,7 @@ final class CookieConsentPrefixRedirectControllerTest extends TestCase
     {
         $this->expectException(NotFoundHttpException::class);
 
-        (new CookieConsentPrefixRedirectController($this->router(new RouteCollection())))(Request::create('/old'));
+        (new CookieConsentPrefixRedirectController($this->generator(new RouteCollection())))(Request::create('/old'));
     }
 
     public function testAnUnknownTargetAnswers404(): void
@@ -32,80 +31,64 @@ final class CookieConsentPrefixRedirectControllerTest extends TestCase
 
         $this->expectException(NotFoundHttpException::class);
 
-        (new CookieConsentPrefixRedirectController($this->router(new RouteCollection())))($request);
+        (new CookieConsentPrefixRedirectController($this->generator(new RouteCollection())))($request);
     }
 
-    public function testOnlyTheTargetVariablesAreUsedAndTheQueryIsAppendedAfterAGeneratedQuery(): void
+    public function testThePathVariablesAreUsedAndNoDefaultOrMarkerLeaksIntoTheQuery(): void
     {
         $routes = new RouteCollection();
-        // A target whose path carries a query of its own (a host decorator could add one): the old query follows with "&".
-        $routes->add('target', new Route('/{_area}/new/{configId}', [], ['configId' => '\d+']));
+        // `_locale` and `tab` are defaults the target shares with its redirect route (import / route defaults).
+        $routes->add('target', new Route('/{_area}/new/{configId}', ['_locale' => 'en', 'tab' => 'main', '_controller' => 'App\\Target'], ['configId' => '\d+']));
         $request = Request::create('/old?page=2');
-        $request->attributes->set('_route', 'target-without-redirect-name');
+        $request->attributes->set('_route', 'not-a-redirect-name');
         $request->attributes->set(CookieConsentRouteLoader::REDIRECT_ATTRIBUTE, 'target');
-        $request->attributes->set('_route_params', ['_area' => 'office', 'configId' => 3, CookieConsentRouteLoader::REDIRECT_ATTRIBUTE => 'target', 'array' => ['x'], 'tab' => 'main']);
+        $request->attributes->set('_route_params', [
+            '_area'                                      => 'office',
+            'configId'                                   => 3,
+            '_locale'                                    => 'en',
+            'tab'                                        => 'main',
+            '_controller'                                => CookieConsentPrefixRedirectController::class,
+            CookieConsentRouteLoader::REDIRECT_ATTRIBUTE => 'target',
+            'array'                                      => ['x'],
+        ]);
 
-        $router   = $this->router($routes, '?x=1');
-        $response = (new CookieConsentPrefixRedirectController($router))($request);
+        $response = (new CookieConsentPrefixRedirectController($this->generator($routes)))($request);
 
-        self::assertSame('/office/new/3?x=1&page=2', $response->headers->get('Location'));
+        self::assertSame('/office/new/3?page=2', $response->headers->get('Location'));
         self::assertSame(301, $response->getStatusCode());
     }
 
-    public function testANonScalarVariableIsLeftToTheGenerator(): void
+    public function testTheQueryFollowsAGeneratedQueryWithAnAmpersand(): void
     {
         $routes = new RouteCollection();
-        $routes->add('target', new Route('/new/{configId}', ['configId' => '1']));
-        $request = Request::create('/old', 'PATCH');
+        $routes->add('target', new Route('/new/{configId}'));
+        $request = Request::create('/old?page=2', 'POST');
         $request->attributes->set(CookieConsentRouteLoader::REDIRECT_ATTRIBUTE, 'target');
-        $request->attributes->set('_route_params', ['configId' => ['not', 'scalar']]);
+        // A value the target does not know as a path variable or default lands in the generated query.
+        $request->attributes->set('_route_params', ['configId' => '4', 'extra' => 'x']);
 
-        $response = (new CookieConsentPrefixRedirectController($this->router($routes)))($request);
+        $response = (new CookieConsentPrefixRedirectController($this->generator($routes)))($request);
 
-        self::assertSame('/new', $response->headers->get('Location'));
+        self::assertSame('/new/4?extra=x&page=2', $response->headers->get('Location'));
         self::assertSame(308, $response->getStatusCode());
     }
 
-    private function router(RouteCollection $routes, string $suffix = ''): RouterInterface
+    public function testAHostNamePrefixIsKeptForTheTarget(): void
     {
-        return new class($routes, $suffix) implements RouterInterface {
-            private RequestContext $context;
+        $routes = new RouteCollection();
+        $routes->add('admin_target', new Route('/new'));
+        $request = Request::create('/old', 'HEAD');
+        $request->attributes->set('_route', 'admin_' . CookieConsentRouteLoader::REDIRECT_ROUTE_PREFIX . 'target');
+        $request->attributes->set(CookieConsentRouteLoader::REDIRECT_ATTRIBUTE, 'target');
 
-            public function __construct(private readonly RouteCollection $routes, private readonly string $suffix)
-            {
-                $this->context = new RequestContext();
-            }
+        $response = (new CookieConsentPrefixRedirectController($this->generator($routes)))($request);
 
-            public function getRouteCollection(): RouteCollection
-            {
-                return $this->routes;
-            }
+        self::assertSame('/new', $response->headers->get('Location'));
+        self::assertSame(301, $response->getStatusCode());
+    }
 
-            /**
-             * @param array<string, mixed> $parameters
-             */
-            public function generate(string $name, array $parameters = [], int $referenceType = self::ABSOLUTE_PATH): string
-            {
-                return (new UrlGenerator($this->routes, $this->context))->generate($name, $parameters, $referenceType) . $this->suffix;
-            }
-
-            /**
-             * @return array<string, mixed>
-             */
-            public function match(string $pathinfo): array
-            {
-                return (new UrlMatcher($this->routes, $this->context))->match($pathinfo);
-            }
-
-            public function setContext(RequestContext $context): void
-            {
-                $this->context = $context;
-            }
-
-            public function getContext(): RequestContext
-            {
-                return $this->context;
-            }
-        };
+    private function generator(RouteCollection $routes): UrlGeneratorInterface
+    {
+        return new UrlGenerator($routes, new RequestContext());
     }
 }

@@ -160,6 +160,75 @@ final class RoutePrefixKernelTest extends TestCase
         $this->handle(Request::create('/cookie-consent-config/7/cookies'));
     }
 
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function deniedRedirects(): iterable
+    {
+        yield 'GET (301 path)' => ['GET', '/cookie-consent-config/7/cookies?page=2'];
+        yield 'POST (308 path)' => ['POST', '/cookie-consent-config/7/cookies/3/delete'];
+        yield 'POST settings (308 path)' => ['POST', '/cookie-consent-config/7/settings/appearance'];
+    }
+
+    /**
+     * ZQM-L2: with a host `name_prefix` the redirect route is still an admin route (decided by its controller class):
+     * an anonymous visitor gets the denial, never the redirect, for GET and for POST alike.
+     */
+    #[DataProvider('deniedRedirects')]
+    public function testAnonymousVisitorsAreDeniedWithAHostNamePrefix(string $method, string $uri): void
+    {
+        $this->kernel = new CookieConsentTestKernel(true, ['web_ui' => ['route_prefix' => self::PREFIX], 'security' => ['access_roles' => ['ROLE_ADMIN']]], routeNamePrefix: 'admin_');
+        $this->kernel->boot();
+
+        $this->expectException(AccessDeniedException::class);
+        $this->handle(Request::create($uri, $method));
+    }
+
+    #[DataProvider('deniedRedirects')]
+    public function testAnonymousVisitorsAreDeniedWithoutANamePrefix(string $method, string $uri): void
+    {
+        $this->boot(['web_ui' => ['route_prefix' => self::PREFIX], 'security' => ['access_roles' => ['ROLE_ADMIN']]]);
+
+        $this->expectException(AccessDeniedException::class);
+        $this->handle(Request::create($uri, $method));
+    }
+
+    public function testTheRedirectsAnswer404WhenTheWebUiIsDisabledWithAHostNamePrefix(): void
+    {
+        $this->kernel = new CookieConsentTestKernel(true, ['web_ui' => ['route_prefix' => self::PREFIX, 'enabled' => false]], routeNamePrefix: 'admin_');
+        $this->kernel->boot();
+
+        $this->expectException(NotFoundHttpException::class);
+        $this->expectExceptionMessage('Cookie consent admin UI is disabled.');
+        $this->handle(Request::create('/cookie-consent-config/7/cookies'));
+    }
+
+    /**
+     * ZQM-N1: a host that imports the controller directory with `type: attribute` itself (instead of routing.yaml)
+     * keeps the 2.2.1 routes and gets no redirect route, whatever `web_ui.route_prefix` says (documented).
+     *
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function attributeImports(): iterable
+    {
+        yield 'default prefix' => [[]];
+        yield 'other prefix' => [['web_ui' => ['route_prefix' => self::PREFIX]]];
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    #[DataProvider('attributeImports')]
+    public function testAHostImportingTheControllersAsAttributesKeepsThe221Routes(array $config): void
+    {
+        $this->kernel = new CookieConsentTestKernel(true, $config, importBundleRoutes: false, importControllersAsAttribute: true);
+        $this->kernel->boot();
+        $router = $this->kernel->getContainer()->get('router');
+        self::assertInstanceOf(RouterInterface::class, $router);
+
+        self::assertSame(require __DIR__ . '/../../Fixtures/routes-2.2.1.php', $this->bundleRoutes($router));
+    }
+
     public function testTheRedirectsAnswer404WhenTheWebUiIsDisabled(): void
     {
         $this->boot(['web_ui' => ['route_prefix' => self::PREFIX, 'enabled' => false]]);
