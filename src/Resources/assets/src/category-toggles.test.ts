@@ -27,4 +27,31 @@ describe('bindCategoryToggles', () => {
 
     expect(summaryClicked).toBe(false);
   });
+
+  it('keeps the details closed when the toggle sits next to it (2.2.1 markup)', () => {
+    document.body.innerHTML = `
+      <div id="cookieconsent">
+        <div class="nowo-cookie-consent__category" data-nowo-category="analytics">
+          <details>
+            <summary><span id="cookie_consent_analytics_title">Analytics</span></summary>
+            <p>Description</p>
+          </details>
+          <span data-nowo-toggle data-nowo-category-toggle>
+            <input type="checkbox" id="cookie_consent_analytics" aria-labelledby="cookie_consent_analytics_title" />
+          </span>
+        </div>
+      </div>
+    `;
+
+    const modal = document.getElementById('cookieconsent')!;
+    const details = modal.querySelector('details')!;
+    const input = modal.querySelector<HTMLInputElement>('#cookie_consent_analytics')!;
+
+    bindCategoryToggles(modal);
+
+    input.click();
+
+    expect(input.checked).toBe(true);
+    expect(details.open).toBe(false);
+  });
 });

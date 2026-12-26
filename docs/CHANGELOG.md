@@ -108,6 +108,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Target: 2.2.1 (patch, no breaking change).
+
+### Fixed
+
+- Category toggles of the preferences step are accessible. The bundle form themes (`cookie_consent_theme.html.twig`
+  and `cookie_consent_theme.tailwind.html.twig`) render the toggle next to the category `<details>`, no longer inside
+  `<summary>`, and name it with `aria-labelledby` pointing at the category title (`<field id>_title`); the required
+  category stays disabled and checked and is described by its "always on" badge (`aria-describedby`,
+  `<field id>_badge`). Screen readers now announce the category name, and axe `label` and `nested-interactive` pass.
+  Clicking or pressing Space on a toggle no longer opens or closes the description. Field names, values and the
+  `data-nowo-toggle` / `data-nowo-category-toggle` hooks are unchanged. The toggle shows a focus ring on keyboard focus.
+- Per-cookie toggles of the granular table are named by the cookie name (`aria-labelledby`, `<field id>_name`).
+- Demos: PHPUnit uses its own database (`app_test`, `TEST_DATABASE_URL` in `.env.test`), so running `make test`
+  before `make test-e2e` no longer leaves the e2e without its seeded profile.
+
+### Tests
+
+- PHPUnit `CategoryToggleMarkupKernelTest` (Bootstrap and Tailwind themes), Vitest for the new markup, and the demo
+  Playwright `category-toggle-a11y.spec.ts` (axe `label` and `nested-interactive`, keyboard toggling, accessible
+  names), also run against the Tailwind demo.
+
 ## [2.2.0] - 2026-12-26
 
 Target: 2.2.0 (minor, no breaking change).
