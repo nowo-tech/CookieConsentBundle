@@ -33,6 +33,9 @@ const HOST_PROPERTIES = new Set([
   '--nowo-cc-bubble-size-compact',
   '--nowo-cc-bubble-clearance',
   '--nowo-cc-bubble-clear-base-padding',
+  // 2.2 (illustrations)
+  '--nowo-cc-illustration-size',
+  '--nowo-cc-illustration-size-compact',
 ]);
 
 function declaredProperties(): Set<string> {
@@ -236,5 +239,61 @@ describe('cookie-consent.css preferences bubble clearance (2.1)', () => {
     const end = css.indexOf(' * Bubble while the modal is open (1.22)');
     const block = css.slice(start, end);
     expect(block).not.toMatch(/display:\s*none|visibility:\s*hidden|opacity:\s*0[;\s]/);
+  });
+});
+
+describe('cookie-consent.css illustrations (2.2)', () => {
+  const start = css.indexOf(' * Illustrations (2.2).');
+  const block = css.slice(start, css.indexOf(' * Compact first layer on phones (1.23'));
+
+  it('sizes the modal picture 112px, 72px below 480px, and hides it in a header narrower than 320px', () => {
+    expect(start).toBeGreaterThan(-1);
+    expect(ruleBody('.nowo-cookie-consent__illustration-frame--modal {')).toContain('width: var(--nowo-cc-illustration-size, 112px);');
+    expect(block).toContain('height: var(--nowo-cc-illustration-size-compact, 72px);');
+    expect(block).toMatch(/@container \(max-width: 319\.98px\) \{\s*\.nowo-cookie-consent__illustration-frame--modal \{\s*display: none;/);
+  });
+
+  it('clips the bubble picture and its ornament to the circle and never makes the ornament a click target', () => {
+    const frame = ruleBody('.nowo-cookie-consent__illustration-frame--bubble {');
+    expect(frame).toContain('border-radius: 50%;');
+    expect(frame).toContain('overflow: hidden;');
+    expect(ruleBody('.nowo-cookie-consent__preferences-bubble-img {')).toContain('object-fit: cover;');
+    expect(ruleBody('.nowo-cookie-consent__illustration-frame > .nowo-cookie-consent__illustration-ornament {')).toContain('pointer-events: none;');
+  });
+
+  it('shows the dark picture through the bundle dark selectors only, for the modal and the bubble after it', () => {
+    expect(ruleBody(".nowo-cookie-consent__illustration-frame--has-dark > [data-nowo-cc-illustration-part='image-dark'] {")).toContain('display: none;');
+    for (const selector of [
+      '.nowo-cookie-consent--theme-dark',
+      '.nowo-cookie-consent--dark-mode.nowo-cookie-consent--theme-light',
+      ".nowo-cookie-consent--theme-dark-turquoise",
+      '.nowo-cookie-consent--theme-elegant-black',
+      "html[data-theme='dark'] .nowo-cookie-consent:not([class*='nowo-cookie-consent--theme-'])",
+    ]) {
+      expect(block).toContain(selector);
+    }
+    expect(block).toContain(') ~ .nowo-cookie-consent__preferences-bubble .nowo-cookie-consent__illustration-frame--has-dark');
+    expect(block).not.toContain('prefers-color-scheme');
+  });
+
+  it('opts in to motion under no-preference only: one bounded pop after is-revealed, a 2px lift, no loop', () => {
+    const motion = block.slice(block.indexOf('@media (prefers-reduced-motion: no-preference)'));
+    expect(motion).toContain('.nowo-cookie-consent__illustration-frame--motion-subtle.is-revealed {');
+    expect(motion).toMatch(/animation: nowo-cc-illustration-pop 0\.(3|4)\d*s ease-out both;/);
+    expect(motion).toContain('translate: 0 -2px;');
+    expect(motion).toContain('transition: translate 0.2s ease-out;');
+    expect(block).not.toMatch(/infinite|animation-iteration-count/);
+    expect(block).toMatch(/@keyframes nowo-cc-illustration-pop \{\s*from \{\s*opacity: 0;\s*scale: 0\.85;/);
+  });
+
+  it('hides the ornament and stops the frame under reduced motion (media query and data-motion switch)', () => {
+    const reduce = block.slice(block.indexOf('@media (prefers-reduced-motion: reduce)'));
+    expect(reduce).toMatch(/\.nowo-cookie-consent__illustration-frame \{\s*animation: none;\s*transition: none;/);
+    expect(reduce).toMatch(/\.nowo-cookie-consent__illustration-frame > \[data-nowo-cc-illustration-part='ornament'\] \{\s*display: none;/);
+    expect(block).toContain("[data-motion='reduce'] .nowo-cookie-consent__illustration-frame > [data-nowo-cc-illustration-part='ornament'] {");
+  });
+
+  it('never hides or shrinks the bubble button itself (withdrawal stays as easy as consent)', () => {
+    expect(block).not.toMatch(/\.nowo-cookie-consent__preferences-bubble(\.nowo-cookie-consent__preferences-bubble)?\s*\{/);
   });
 });

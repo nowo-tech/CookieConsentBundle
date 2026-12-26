@@ -34,6 +34,11 @@
 - [Preferences bubble](#preferences-bubble)
   - [Bubble icon allow-list](#bubble-icon-allow-list)
   - [Two-step modal](#two-step-modal)
+- [Illustrations](#illustrations)
+  - [Slots and assets](#slots-and-assets)
+  - [Illustration provider (port)](#illustration-provider-port)
+  - [Markup hooks](#markup-hooks)
+  - [Motion and ornaments](#motion-and-ornaments)
 - [Config API (GET)](#config-api-get)
 - [Admin Web UI](#admin-web-ui)
 - [Admin security](#admin-security)
@@ -78,6 +83,13 @@ nowo_cookie_consent:
     preferences_bubble_position: bottom-right   # bottom-left | top-right | top-left
     # preferences_bubble_border_color: null     # hex, e.g. #30363c — bubble outline and SVG icon color
     # preferences_bubble_icon: null             # custom HTML/SVG; empty = default cookie SVG
+
+    # 2.2: host pictures for the bubble and the modal header (same-origin; see Illustrations)
+    # illustration:
+    #     provider: null                         # service id of a CookieConsentIllustrationProviderInterface
+    #     motion: none                           # none | subtle
+    #     bubble: { src: null, src_dark: null, ornament: null, width: 192, height: 192 }
+    #     modal: { enabled: false, src: null, src_dark: null, ornament: null, alt: '', width: 336, height: 336 }
 
     # Fetch modal settings from GET /cookie-consent/config in the browser
     fetch_config_via_api: false
@@ -206,6 +218,10 @@ nowo_cookie_consent:
 | `preferences_bubble_border_color` | `null` | Hex colour of the bubble outline and icon |
 | `preferences_bubble_icon` | `null` | Custom inline SVG / simple HTML, allowlist-sanitized |
 | `preference_sections` | `[]` | Optional grouping of the preferences step (see below) |
+| `illustration.provider` | `null` | 2.2: service id of a `CookieConsentIllustrationProviderInterface` (see [Illustrations](#illustrations)) |
+| `illustration.motion` | `none` | 2.2: `subtle` = one pop of the bubble picture after the consent choice and a 2px hover/focus lift; nothing under reduced motion |
+| `illustration.bubble.*` | `src`/`src_dark`/`ornament` `null`, `width`/`height` `192` | 2.2: picture inside the bubble ring (replaces the icon; always decorative) |
+| `illustration.modal.*` | `enabled: false`, `src`/`src_dark`/`ornament` `null`, `alt: ''`, `width`/`height` `336` | 2.2: picture in the consent modal header, before the title |
 
 `preference_sections` is a list of `{title, description, categories}` entries. Sections **without** `categories` replace the default "Cookie usage" intro (title + description shown above the toggles); sections **with** `categories` set the order in which the category toggles are rendered (categories not listed in any section are not shown). Titles and descriptions are rendered as-is, so pass already-translated text or translation keys you resolve in an override template.
 
@@ -370,6 +386,8 @@ declares them: each is read with today's value as the fallback, so leaving them 
 | `--nowo-cc-panel-max-height` | `100dvh` minus both paddings | Cap of the dialog and panel: header and buttons stay in view, the middle scrolls |
 | `--nowo-cc-box-max-width` | `min(32rem, calc(100vw - 2rem))` | Width of the `box` layout |
 | `--nowo-cc-bubble-z-index` | `1040` | Stacking of the preferences bubble |
+| `--nowo-cc-illustration-size` | `112px` | 2.2: size of the modal header picture at 480px and wider |
+| `--nowo-cc-illustration-size-compact` | `72px` | 2.2: size of the modal header picture below 480px (it is hidden when the header is narrower than 320px) |
 | `--nowo-cc-bubble-offset-top` / `-bottom` | `1.25rem` (`0.75rem` below 480px) | Distance of the bubble from the top / bottom edge. 2.1: never less than the safe area + `0.75rem` (`0.5rem` below 480px) |
 | `--nowo-cc-bubble-offset-inline` | `1.25rem` (`0.75rem` below 480px) | Distance of the bubble from the left / right edge. 2.1: never less than the safe area + `0.75rem` (`0.5rem` below 480px) |
 | `--nowo-cc-bubble-size` | `4.25rem` | 2.1: width and height of the bubble at 480px and wider. Keep it at 44px or more (WCAG 2.5.5 touch target; WCAG 2.5.8 AA asks at least 24px) |
@@ -422,7 +440,7 @@ Shared by all nowo-tech kits: when the host stores the per-request nonce in the 
 <script src="…"{% if _csp_nonce %} nonce="{{ _csp_nonce }}"{% endif %} defer></script>
 ```
 
-Covered: modal loader (Bootstrap + Tailwind), `_diagnostics_script.html.twig`, admin layout (Bootstrap bundle) and admin `nowo-ui-confirm.js`. Templates contain no inline event handlers and no inline `style` attributes (the preferences bubble accent uses `data-nowo-bubble-accent`, applied via CSSOM).
+Covered: modal loader (Bootstrap + Tailwind), `_diagnostics_script.html.twig`, admin layout (Bootstrap bundle) and admin `nowo-ui-confirm.js`. Templates contain no inline event handlers and no inline `style` attributes (the preferences bubble accent uses `data-nowo-bubble-accent`, applied via CSSOM; 2.2 illustrations are sized, switched and animated by the stylesheet only).
 
 When JS injects the modal `<style>` it sets `nonce` from, in order: the loader script (`document.currentScript.nonce`), `<meta name="csp-nonce" content="…">`, the first `<script nonce>` on the page. So `style-src-elem 'nonce-…'` works without linking the standalone CSS; linking it (above) remains the zero-JS option.
 
@@ -738,6 +756,147 @@ Override markup: `templates/bundles/NowoCookieConsentBundle/cookie_consent_prefe
 
 When `two_step_modal` is enabled on the profile, the preferences step includes a close control (`data-nowo-hide-preferences`) that returns to the compact consent banner without closing the modal.
 
+## Illustrations
+
+2.2. A host picture in the preferences bubble (inside the accent ring, replacing the icon) and, optionally, in the
+consent modal header (before the title). The bundle ships no host artwork: you give the pictures by configuration or
+through a port. Configuration only: there is no database or admin field for them.
+
+```yaml
+nowo_cookie_consent:
+    illustration:
+        motion: subtle                                   # none (default) | subtle
+        bubble:
+            src: /images/cookie-bubble.webp
+            src_dark: /images/cookie-bubble-dark.webp    # optional
+            ornament: /images/snow.svg                   # optional, .svg only
+        modal:
+            enabled: true                                # default false
+            src: /images/cookie-jar.webp
+            src_dark: /images/cookie-jar-dark.webp
+            alt: ''                                      # '' = decorative (default)
+```
+
+**Precedence.** The provider (when `illustration.provider` is set), then `illustration.<slot>`; for the bubble only,
+then `preferences_bubble_icon`, then the default cookie SVG. The bubble stays the same labelled `<button>` whatever it
+shows: withdrawing consent stays as easy as giving it.
+
+**URL rules** (checked when the container is built for configuration, and on construction for provider results):
+
+- a relative path starting with one `/` (never `//host` or `/\host`), printable ASCII without backslash, at most 2048
+  characters, or an `https://` URL **on the current request origin** (scheme, host and port; checked when rendering);
+- the extension, ignoring the query string and fragment, is `.webp`, `.avif`, `.png` or `.svg` (`.svg` only for the
+  ornament). SVG is always rendered through `<img>`, never inline;
+- `width` and `height` equal (square only), 16 to 1024: they reserve the aspect ratio; the shown size comes from CSS;
+- `alt` (modal only) plain text of at most 160 characters. The bubble picture is always decorative (`alt=""`): the
+  button already carries its label.
+
+### Slots and assets
+
+| Slot | Where | Shown at (CSS px) | Deliver | Shape |
+| --- | --- | --- | --- | --- |
+| `bubble` | inside the bubble ring | about 63px at 480px and wider, about 43px below | 192x192 | square, clipped to a circle: keep the subject in the centred circle with a 6% margin |
+| `modal` | modal header, before the title | 112px at 480px and wider, 72px below; hidden in a header narrower than 320px | 336x336 | square, not clipped |
+
+Format: WebP (lossless or quality 85 or more), static; AVIF, PNG and SVG are accepted. Transparent background. The art
+must read on light (`#ffffff`) and dark (`#1b1f24`) backgrounds, through its own outline or a `src_dark` variant.
+
+Host obligations (the bundle cannot weigh a URL): at most **48 KB** for a bubble picture, **96 KB** for a modal
+picture, **16 KB** for an ornament.
+
+**Dark variant.** `src_dark` is rendered as a second lazy `<img>`. The bundle's own dark selectors (the
+`nowo-cookie-consent--theme-dark`, `--theme-dark-turquoise`, `--theme-elegant-black` and `--dark-mode` modifiers, and
+`html[data-theme='dark']` on a modal without a theme modifier) show it and hide the light one. A hidden lazy picture
+is not fetched, so each visitor downloads one file. `prefers-color-scheme` alone does not switch it: follow your site
+theme through `color_theme` / `dark_mode_enabled` or `html[data-theme]`.
+
+The one-file rule (and the hidden ornament under reduced motion) needs the bundle stylesheet in the first layout:
+link it in your `<head>` with `data-nowo-cookie-consent-css` (see [Modal CSS and CSP](#modal-css-and-csp-style-src-nonces)
+above). With the default runtime injection, the bubble is unstyled until the script runs, so the browser may fetch its
+dark variant and ornament too (the modal is hidden until then, so its pictures are not affected).
+
+### Illustration provider (port)
+
+Implement `Nowo\CookieConsentBundle\Illustration\CookieConsentIllustrationProviderInterface` and set
+`illustration.provider` to its service id (or alias the interface yourself):
+
+```php
+use Nowo\CookieConsentBundle\Illustration\CookieConsentIllustration;
+use Nowo\CookieConsentBundle\Illustration\CookieConsentIllustrationContext;
+use Nowo\CookieConsentBundle\Illustration\CookieConsentIllustrationProviderInterface;
+
+final class SeasonIllustrations implements CookieConsentIllustrationProviderInterface
+{
+    public function illustrationFor(CookieConsentIllustrationContext $context): ?CookieConsentIllustration
+    {
+        if (!$this->seasons->isWinter()) {
+            return null; // no opinion: the configured picture, then the default
+        }
+
+        return new CookieConsentIllustration(
+            src: '/images/winter/cookie-' . $context->slot . '.webp',
+            srcDark: null,
+            alt: '',
+            width: $context->slot === CookieConsentIllustrationContext::SLOT_BUBBLE ? 192 : 336,
+            height: $context->slot === CookieConsentIllustrationContext::SLOT_BUBBLE ? 192 : 336,
+            ornament: '/images/winter/snow.svg',
+        );
+    }
+}
+```
+
+- The context carries the slot (`bubble` or `modal`), the resolved locale and the CookieConsent profile name (or
+  null). No `Request` and no user: read your own security context for per-person switches.
+- Called at most once per slot per request, and only when the slot renders (the bubble when it is enabled; the modal
+  slot only with `illustration.modal.enabled: true`). The answer is memoised in the request attribute
+  `_nowo_cc_illustration.<slot>` of the main request. Keep no state in the provider (FrankenPHP worker mode with
+  kernel reset false).
+- **Failure never breaks the page.** When the provider throws, builds an invalid `CookieConsentIllustration` or returns
+  a cross-origin URL, the bundle uses the configured picture (then the icon / default) and logs one `warning` with the
+  exception class and the slot only: no URL, no message text. An invalid or cross-origin ornament drops only the
+  ornament. A provider result never mixes with the configured ornament.
+
+### Markup hooks
+
+Public API: renaming them is a breaking change.
+
+```html
+<span class="nowo-cookie-consent__illustration-frame nowo-cookie-consent__illustration-frame--bubble" data-nowo-cc-illustration="bubble">
+    <img class="nowo-cookie-consent__preferences-bubble-img" data-nowo-cc-illustration-part="image" src="…" width="192" height="192" alt="" decoding="async" fetchpriority="low">
+    <img class="… nowo-cookie-consent__preferences-bubble-img--dark" data-nowo-cc-illustration-part="image-dark" src="…" … loading="lazy">
+    <img class="nowo-cookie-consent__illustration-ornament" data-nowo-cc-illustration-part="ornament" src="…" alt="" aria-hidden="true" loading="lazy" decoding="async">
+</span>
+```
+
+| Hook | Values |
+| --- | --- |
+| `data-nowo-cc-illustration` (on the frame) | `bubble`, `modal` |
+| `data-nowo-cc-illustration-part` (on each `<img>`) | `image`, `image-dark`, `ornament` |
+| frame modifiers | `--bubble`, `--modal`, `--has-dark`, `--motion-subtle`; `is-revealed` (set by the script after the consent choice) |
+| modal header | `nowo-cookie-consent__header--illustrated` when a picture renders |
+
+The bubble frame sits inside `.nowo-cookie-consent__preferences-bubble-icon` and keeps the accent ring. The modal
+picture is `nowo-cookie-consent__illustration` (and `--dark`), with `loading="lazy"` (the modal opens after load).
+When a dark variant exists, the light bubble picture is lazy too, so the hidden one is never fetched. No inline
+`style` attribute and no new script file.
+
+### Motion and ornaments
+
+`illustration.motion: subtle` (default `none`):
+
+- one pop of the bubble picture (scale 0.85 to 1 plus a fade, 360ms) after the visitor's consent choice in the current
+  page view: the bundle script adds `is-revealed` once; it never plays on page load;
+- a 2px lift of the bubble picture on `:hover` / `:focus-visible` (200ms);
+- no infinite or looping animation (WCAG 2.2.2). Both run only under `prefers-reduced-motion: no-preference` and
+  without `html[data-motion='reduce']`; under reduced motion the frame has no animation or transition.
+
+**Ornament.** A decorative SVG (`.svg` only) stacked over the picture in the same box, `alt=""`, `aria-hidden="true"`,
+`pointer-events: none`, clipped to the circle in the bubble. The bundle does not animate it; the SVG may carry its own
+SMIL or internal CSS animation, which runs no script inside an `<img>`. Host obligations: at most 16 KB, no external
+references, honour `@media (prefers-reduced-motion: reduce)` inside the SVG, and end or pause its motion within 5 s
+(no endless loop: the visitor has no pause control). Safety net: the bundle hides the ornament layer under
+`prefers-reduced-motion: reduce` and `html[data-motion='reduce']` (it is lazy, so it is not fetched either).
+
 ## Config API (GET)
 
 When `fetch_config_via_api` is `true`, the bundle exposes JSON endpoints for client-side modal configuration:
@@ -884,6 +1043,9 @@ then does not prepend its default.
 - `nowo_cookie_consent_preferences_bubble_border_color()`
 - `nowo_cookie_consent_preferences_bubble_icon()`
 - `nowo_cookie_consent_two_step_modal()`
+- `nowo_cookie_consent_illustration('bubble'|'modal')` *(2.2)*: the resolved `CookieConsentIllustration`, or null
+- `nowo_cookie_consent_illustration_modal_enabled()` *(2.2)*
+- `nowo_cookie_consent_illustration_motion()` *(2.2)*: `none` or `subtle`
 
 ## Cold start / Site Backup
 

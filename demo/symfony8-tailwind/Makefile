@@ -112,7 +112,7 @@ update-bundle: ensure-up
 # Optional: monorepo helper absent on standalone GitHub Actions checkout (REQ-MAKE-009).
 -include $(BUNDLE_ROOT)/../.scripts/Makefile.demo-update-deps.mk
 
-# Audit JD-M1 (1.23): the equal-prominence Playwright check of ../symfony8/e2e against this Tailwind demo.
+# Audit JD-M1 (1.23): the equal-prominence Playwright check of ../symfony8/e2e against this Tailwind demo (2.2: plus illustration.spec.ts).
 PLAYWRIGHT_IMAGE ?= mcr.microsoft.com/playwright:v1.63.0-jammy
 
 test-e2e-prominence: ensure-up
@@ -122,4 +122,4 @@ test-e2e-prominence: ensure-up
 		-v "$(CURDIR)/../symfony8/e2e:/e2e" -w /e2e \
 		-e DEMO_BASE_URL=http://127.0.0.1:$$PORT \
 		$(PLAYWRIGHT_IMAGE) \
-		bash -lc 'npm install --no-fund --no-audit && npx playwright test equal-prominence --project=chromium --project=prominence-webkit'
+		bash -lc 'npm install --no-fund --no-audit && npx playwright test equal-prominence illustration --project=chromium --project=prominence-webkit'

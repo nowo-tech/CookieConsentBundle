@@ -22,6 +22,7 @@ use Nowo\CookieConsentBundle\EventListener\CookieConsentConflictListener;
 use Nowo\CookieConsentBundle\EventSubscriber\CookieConsentConfigTranslationSubscriber;
 use Nowo\CookieConsentBundle\EventSubscriber\CookieConsentPrivateManagerBoundarySubscriber;
 use Nowo\CookieConsentBundle\EventSubscriber\CookieConsentSchemaReadySubscriber;
+use Nowo\CookieConsentBundle\Illustration\CookieConsentIllustrationProviderInterface;
 use Nowo\CookieConsentBundle\Locale\ConfiguredLocales;
 use Nowo\CookieConsentBundle\Locale\LocaleResolver;
 use Nowo\CookieConsentBundle\PersonalData\CookieConsentIpWindowProviderInterface;
@@ -204,6 +205,12 @@ final class NowoCookieConsentExtension extends Extension implements PrependExten
         $container->setParameter('nowo_cookie_consent.preferences_bubble_border_color', $config['preferences_bubble_border_color']);
         $container->setParameter('nowo_cookie_consent.preferences_bubble_icon', $config['preferences_bubble_icon']);
         $container->setParameter('nowo_cookie_consent.preference_sections', $config['preference_sections']);
+        $illustration = $config['illustration'];
+        $container->setParameter('nowo_cookie_consent.illustration', [
+            'motion' => $illustration['motion'],
+            'bubble' => $illustration['bubble'],
+            'modal'  => $illustration['modal'],
+        ]);
 
         $webUi = $config['web_ui'];
         $container->setParameter('nowo_cookie_consent.web_ui.enabled', $webUi['enabled']);
@@ -224,6 +231,12 @@ final class NowoCookieConsentExtension extends Extension implements PrependExten
         $loader->load('services.yaml');
 
         $this->registerPersonalData($container, $personalData);
+
+        // 2.2: the illustration port is optional; `illustration.provider` aliases it to a host service.
+        $illustrationProvider = $illustration['provider'];
+        if (is_string($illustrationProvider) && trim($illustrationProvider) !== '') {
+            $container->setAlias(CookieConsentIllustrationProviderInterface::class, trim($illustrationProvider));
+        }
 
         if ($runtimeLocales) {
             // Env var locales are only known at runtime: normalized by a factory when the resolver is created.

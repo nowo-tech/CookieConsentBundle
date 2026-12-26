@@ -1,0 +1,19 @@
+{#- 2.2: one host illustration (bubble or modal slot). Public hooks: data-nowo-cc-illustration on the frame and
+    data-nowo-cc-illustration-part="image|image-dark|ornament" on each <img> (renaming them is a breaking change).
+    No inline style: sizes, the dark switch and motion come from the bundle stylesheet. A hidden lazy <img> is not
+    fetched, so each visitor downloads either the light or the dark picture.
+    Variables: illustration (CookieConsentIllustration), slot ('bubble'|'modal'), motion ('none'|'subtle'). -#}
+{%- set is_bubble = slot == 'bubble' -%}
+{%- set img_class = is_bubble ? 'nowo-cookie-consent__preferences-bubble-img' : 'nowo-cookie-consent__illustration' -%}
+{#- The bubble picture is always decorative: the button already carries its label. -#}
+{%- set img_alt = is_bubble ? '' : illustration.alt -%}
+{%- set has_dark = illustration.srcDark is not null -%}
+<span class="nowo-cookie-consent__illustration-frame nowo-cookie-consent__illustration-frame--{{ slot }}{% if has_dark %} nowo-cookie-consent__illustration-frame--has-dark{% endif %}{% if is_bubble and motion == 'subtle' %} nowo-cookie-consent__illustration-frame--motion-subtle{% endif %}" data-nowo-cc-illustration="{{ slot }}">
+    <img class="{{ img_class }}" data-nowo-cc-illustration-part="image" src="{{ illustration.src }}" width="{{ illustration.width }}" height="{{ illustration.height }}" alt="{{ img_alt }}"{% if not is_bubble or has_dark %} loading="lazy"{% endif %} decoding="async"{% if is_bubble %} fetchpriority="low"{% endif %}>
+    {%- if has_dark %}
+    <img class="{{ img_class }} {{ img_class }}--dark" data-nowo-cc-illustration-part="image-dark" src="{{ illustration.srcDark }}" width="{{ illustration.width }}" height="{{ illustration.height }}" alt="{{ img_alt }}" loading="lazy" decoding="async"{% if is_bubble %} fetchpriority="low"{% endif %}>
+    {%- endif %}
+    {%- if illustration.ornament is not null %}
+    <img class="nowo-cookie-consent__illustration-ornament" data-nowo-cc-illustration-part="ornament" src="{{ illustration.ornament }}" width="{{ illustration.width }}" height="{{ illustration.height }}" alt="" aria-hidden="true" loading="lazy" decoding="async">
+    {%- endif %}
+</span>
