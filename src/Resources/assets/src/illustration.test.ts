@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { REVEALED_CLASS, SETTLED_CLASS, revealBubbleIllustration } from './illustration';
 
 const subtleBubble =
@@ -9,6 +9,11 @@ const subtleBubble =
 describe('revealBubbleIllustration', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.documentElement.removeAttribute('data-nowo-cc-motion');
   });
 
   it('adds is-revealed once to the subtle bubble frame while its pop runs', () => {
@@ -72,5 +77,23 @@ describe('revealBubbleIllustration', () => {
       '<span class="nowo-cookie-consent__illustration-frame nowo-cookie-consent__illustration-frame--motion-subtle" data-nowo-cc-illustration="modal"></span>';
 
     expect(revealBubbleIllustration(document.body)).toBe(0);
+  });
+
+  it('settles at once when the stylesheet gives the revealed frame no animation (motion none, reduced motion)', () => {
+    document.body.innerHTML = subtleBubble;
+    document.documentElement.setAttribute('data-nowo-cc-motion', 'none');
+    const frame = document.querySelector<HTMLElement>('[data-nowo-cc-illustration="bubble"]')!;
+    const computed = vi.spyOn(window, 'getComputedStyle').mockReturnValue({ animationName: 'none' } as CSSStyleDeclaration);
+
+    expect(revealBubbleIllustration()).toBe(0);
+    expect(computed).toHaveBeenCalledWith(frame);
+    expect(frame.classList.contains(REVEALED_CLASS)).toBe(false);
+    expect(frame.classList.contains(SETTLED_CLASS)).toBe(true);
+
+    // Motion back on: the next choice pops normally, nothing stale was left behind.
+    document.documentElement.removeAttribute('data-nowo-cc-motion');
+    computed.mockReturnValue({ animationName: 'nowo-cc-illustration-pop' } as CSSStyleDeclaration);
+    expect(revealBubbleIllustration()).toBe(1);
+    expect(frame.classList.contains(REVEALED_CLASS)).toBe(true);
   });
 });

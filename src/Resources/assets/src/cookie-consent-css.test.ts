@@ -38,8 +38,11 @@ const HOST_PROPERTIES = new Set([
   '--nowo-cc-illustration-size-compact',
 ]);
 
+/** 2.3.0 host tokens read by a CSS style query (`@container style(...)`) instead of var(): never declared by the kit. */
+const QUERIED_PROPERTIES = new Set(['--nowo-cc-motion']);
+
 function declaredProperties(): Set<string> {
-  return new Set([...css.matchAll(/(--nowo-cc-[a-z0-9-]+)\s*:/g)].map((match) => match[1]));
+  return new Set([...css.matchAll(/(?<!style\()(--nowo-cc-[a-z0-9-]+)\s*:/g)].map((match) => match[1]));
 }
 
 function ruleBody(selectorFragment: string): string {
@@ -299,6 +302,42 @@ describe('cookie-consent.css illustrations (2.2)', () => {
     expect(reduce).toMatch(/\.nowo-cookie-consent__illustration-frame \{\s*animation: none;\s*transition: none;/);
     expect(reduce).toMatch(/\.nowo-cookie-consent__illustration-frame > \[data-nowo-cc-illustration-part='ornament'\] \{\s*display: none;/);
     expect(block).toContain("[data-motion='reduce'] .nowo-cookie-consent__illustration-frame > [data-nowo-cc-illustration-part='ornament'] {");
+  });
+
+  it('turns the illustration motion off at runtime with html[data-nowo-cc-motion="none"] (2.3.0, pure CSS)', () => {
+    // The pop, the hover lift and the transition never apply under the switch.
+    const motion = block.slice(block.indexOf('@media (prefers-reduced-motion: no-preference)'), block.indexOf('/* Terminal state after the pop'));
+    const motionSelectors = [...motion.matchAll(/^\s*(html[^{]+)\{/gm)].map((match) => match[1]);
+    expect(motionSelectors).toHaveLength(3);
+    for (const selector of motionSelectors) {
+      expect(selector).toContain("html:not([data-motion='reduce'], [data-nowo-cc-motion='none'])");
+    }
+
+    // Safety net: no animation, transition or lift on the frame, and the ornament hidden (lazy, so not fetched).
+    const frame = ruleBody("html[data-nowo-cc-motion='none'] .nowo-cookie-consent__illustration-frame {");
+    expect(frame).toContain('animation: none;');
+    expect(frame).toContain('transition: none;');
+    expect(frame).toContain('translate: none;');
+    expect(ruleBody("html[data-nowo-cc-motion='none'] .nowo-cookie-consent__illustration-frame > [data-nowo-cc-illustration-part='ornament'] {")).toContain('display: none;');
+  });
+
+  it('supports the --nowo-cc-motion: none token through a style query, without dropping motion where unsupported', () => {
+    const query = block.slice(block.indexOf('@container style(--nowo-cc-motion: none) {'));
+    expect(query).toMatch(/^@container style\(--nowo-cc-motion: none\) \{\s*\.nowo-cookie-consent__illustration-frame \{\s*animation: none !important;\s*transition: none !important;\s*translate: none !important;/);
+    expect(query).toMatch(/\.nowo-cookie-consent__illustration-frame > \[data-nowo-cc-illustration-part='ornament'\] \{\s*display: none !important;/);
+    // The motion rules are never wrapped in a style query (a browser without style queries keeps the 2.2 motion).
+    expect(css).not.toContain('@container not style(');
+    expect(css.indexOf('@container style(')).toBeGreaterThan(css.indexOf('@media (prefers-reduced-motion: no-preference)'));
+    // The token is a host value: queried only, never declared or read with var() by the kit.
+    for (const name of QUERIED_PROPERTIES) {
+      expect(declaredProperties().has(name)).toBe(false);
+      expect(css).not.toMatch(new RegExp(`var\\(\\s*${name}\\s*[,)]`));
+    }
+  });
+
+  it('keeps reduced motion as it was in 2.2 (media query and data-motion switch untouched)', () => {
+    expect(block).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.nowo-cookie-consent__illustration-frame \{\s*animation: none;\s*transition: none;\s*\}\s*\.nowo-cookie-consent__illustration-frame > \[data-nowo-cc-illustration-part='ornament'\] \{\s*display: none;\s*\}\s*\}/);
+    expect(ruleBody("[data-motion='reduce'] .nowo-cookie-consent__illustration-frame {")).toMatch(/^\s*animation: none;\s*transition: none;\s*$/);
   });
 
   it('never hides or shrinks the bubble button itself (withdrawal stays as easy as consent)', () => {
