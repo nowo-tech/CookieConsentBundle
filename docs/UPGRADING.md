@@ -173,21 +173,25 @@ No configuration or code change is required. The category rows of the preference
 
 - **Toggle moved out of `<summary>`.** In the bundle form themes (`checkbox_row` of
   `form/cookie_consent_theme.html.twig` and `form/cookie_consent_theme.tailwind.html.twig`) the
-  `span.nowo-cookie-consent__toggle-wrapper` (now also `nowo-cookie-consent__toggle-wrapper--category`) is the last
-  child of `div.nowo-cookie-consent__category`, right after `<details>`, instead of the last child of `<summary>`.
-  CSS places it over the title row as before. Selectors such as `summary [data-nowo-toggle]` or
+  `span.nowo-cookie-consent__toggle-wrapper` (now also `nowo-cookie-consent__toggle-wrapper--category`) is the first
+  child of `div.nowo-cookie-consent__category`, right before `<details>`, instead of the last child of `<summary>`, so
+  keyboard and screen reader order is switch, summary, description (also with the description open). CSS places it
+  over the title row as before, centred on the row's minimum height: on a title that wraps, it lines up with the
+  first line. Selectors such as `summary [data-nowo-toggle]` or
   `.nowo-cookie-consent__category-title-row .nowo-cookie-consent__toggle-input` no longer match; use
-  `[data-nowo-category] [data-nowo-toggle]` (or `> [data-nowo-toggle]`), which works with both versions.
-- **New ids and ARIA.** The category title gets `id="<field id>_title"` (for example `cookie_consent_analytics_title`)
-  and the checkbox `aria-labelledby` pointing at it; the required badge gets `id="<field id>_badge"`, referenced by
-  `aria-describedby`. In the granular table, the cookie name `<code>` gets `id="<field id>_name"`, referenced by the
-  per-cookie checkbox. Field names, values, `data-nowo-category`, `data-nowo-toggle` and `data-nowo-category-toggle`
+  `[data-nowo-category] [data-nowo-toggle]`, which works with both versions.
+- **New ids and ARIA.** The category title gets `id="nowo-cc-title-<field id>"` (for example
+  `nowo-cc-title-cookie_consent_analytics`) and the checkbox `aria-labelledby` pointing at it; the required badge gets
+  `id="nowo-cc-badge-<field id>"`, referenced by `aria-describedby`. In the granular table, the cookie name `<code>`
+  gets `id="nowo-cc-name-<field id>"`, referenced by the per-cookie checkbox. The `nowo-cc-` prefix cannot clash with a
+  form field id (those all start with `cookie_consent_`). Field names, values, `data-nowo-category`, `data-nowo-toggle` and `data-nowo-category-toggle`
   are unchanged, so the consent POST and the script work as before.
 - **Host form themes.** A theme of your own that overrides `checkbox_row` keeps working: the script still stops a
   toggle click from reaching a `<summary>`. To get the accessibility fix, move the toggle out of `<summary>` and give
   the checkbox `aria-labelledby` (see the bundle theme). An interactive control inside `<summary>` fails axe
   `nested-interactive`, and an unnamed checkbox fails axe `label` (WCAG 4.1.2 / 1.3.1).
-- **Visual tests.** The look is the same; the toggle now has a focus ring on keyboard focus. Snapshots of the focused
+- **Visual tests.** The look is the same; the toggle and the category summary now have a focus ring on keyboard
+  focus (`Highlight` in forced colours). Snapshots of the focused
   state may need an update.
 
 ## To 2.2.0

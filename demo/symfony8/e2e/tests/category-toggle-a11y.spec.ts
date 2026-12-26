@@ -7,8 +7,10 @@ import { test, expect, type Locator, type Page } from '@playwright/test';
  *
  * - the toggle is not inside <summary> (axe `nested-interactive`) and is named by the category title (axe `label`,
  *   WCAG 4.1.2 / 1.3.1); both rules run on the preferences step with nothing disabled;
- * - Tab from a category summary reaches its toggle, Space toggles it, and neither the key nor a click opens the
- *   description; the summary still opens it;
+ * - the switch comes before its summary in keyboard and reading order (also with the description open in granular
+ *   mode, before the per-cookie switches); Space toggles it, and neither the key nor a click opens the description;
+ *   the summary still opens it;
+ * - at 320 px the switch does not overlap the title or the badge;
  * - the required category is disabled and checked;
  * - axe (wcag2a / 2aa / 21a / 21aa; serious + critical = 0) on the preferences step, colour contrast aside (bundle-owned,
  *   same rule as demo-platform.spec.ts).
@@ -75,7 +77,7 @@ test.describe('category toggles (2.2.1 accessibility)', () => {
     await expect(required).toBeChecked();
   });
 
-  test('keyboard: Tab from the summary reaches the toggle, Space toggles it, the description stays closed', async ({ page }) => {
+  test('keyboard: the switch comes before the summary, Space toggles it, the description stays closed', async ({ page }) => {
     const step = await openPreferences(page);
     const optional = await step
       .locator('[data-nowo-category]:not([data-nowo-category="required"])')
@@ -86,7 +88,7 @@ test.describe('category toggles (2.2.1 accessibility)', () => {
     await expect(details).not.toHaveAttribute('open', '');
 
     await summary.focus();
-    await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+Tab');
     await expect(toggle).toBeFocused();
 
     const before = await toggle.isChecked();
@@ -95,12 +97,72 @@ test.describe('category toggles (2.2.1 accessibility)', () => {
     await expect(details).not.toHaveAttribute('open', '');
     await page.keyboard.press('Space');
     await expect(toggle).toBeChecked({ checked: before });
+    await page.keyboard.press('Tab');
+    await expect(summary).toBeFocused();
 
     // A pointer click on the switch toggles the choice only; the summary still opens the description.
-    await toggle.click({ force: true });
+    await toggle.click();
     await expect(toggle).toBeChecked({ checked: !before });
     await expect(details).not.toHaveAttribute('open', '');
     await summary.click();
     await expect(details).toHaveAttribute('open', '');
+  });
+
+  test('granular, description open: the master switch comes before the per-cookie switches in keyboard order', async ({
+    page,
+  }) => {
+    const step = await openPreferences(page);
+    const granular = step.locator('.nowo-cookie-consent__category--granular').filter({
+      has: page.locator('.nowo-cookie-consent__cookie-toggle-input'),
+    });
+    expect(await granular.count(), 'the demo profile uses granular cookie selection').toBeGreaterThan(0);
+    const name = (await granular.first().getAttribute('data-nowo-category'))!;
+    const { block, details, summary, toggle } = category(step, name);
+    await summary.click();
+    await expect(details).toHaveAttribute('open', '');
+    const cookies = block.locator('.nowo-cookie-consent__cookie-toggle-input');
+    expect(await cookies.count()).toBeGreaterThan(0);
+
+    // DOM (= focus and reading) order: master switch, summary, then every per-cookie switch.
+    const order = await block.evaluate((root) =>
+      [...root.querySelectorAll<HTMLElement>('input[type="checkbox"], summary')].map((el) =>
+        el.tagName === 'SUMMARY' ? 'summary' : el.classList.contains('nowo-cookie-consent__cookie-toggle-input') ? 'cookie' : 'master',
+      ),
+    );
+    expect(order.slice(0, 2)).toEqual(['master', 'summary']);
+    expect(order.slice(2).every((kind) => kind === 'cookie')).toBe(true);
+
+    // Keyboard: from the master switch, Tab reaches the summary, then the first per-cookie switch.
+    await toggle.focus();
+    await page.keyboard.press('Tab');
+    await expect(summary).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(cookies.first()).toBeFocused();
+    await expect(cookies.first()).toHaveAccessibleName(/\S/);
+  });
+
+  test.describe('320 px', () => {
+    test.use({ viewport: { width: 320, height: 640 } });
+
+    test('the switch does not overlap the category title or badge', async ({ page }) => {
+      const step = await openPreferences(page);
+      const overlaps = await step.evaluate((root) => {
+        const hit = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        const issues: string[] = [];
+        root.querySelectorAll<HTMLElement>('[data-nowo-category]').forEach((block) => {
+          const wrapper = block.querySelector<HTMLElement>(':scope > [data-nowo-toggle]');
+          if (!wrapper) {
+            issues.push(`${block.dataset.nowoCategory}: no switch`);
+            return;
+          }
+          const box = wrapper.getBoundingClientRect();
+          block.querySelectorAll<HTMLElement>('.nowo-cookie-consent__category-title, .nowo-cookie-consent__category-badge').forEach((el) => {
+            if (hit(box, el.getBoundingClientRect())) issues.push(`${block.dataset.nowoCategory}: ${el.className}`);
+          });
+        });
+        return issues;
+      });
+      expect(overlaps).toEqual([]);
+    });
   });
 });

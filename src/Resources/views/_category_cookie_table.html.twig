@@ -17,7 +17,7 @@
                 {% for row in rows %}
                     <tr data-nowo-cookie-row="{{ row.name }}">
                         {%- set cookie_field = granular|default(false) and consent_form is defined and consent_form.cookies is defined and consent_form.cookies[row.name] is defined ? consent_form.cookies[row.name] : null -%}
-                        <td><code{% if cookie_field is not null %} id="{{ cookie_field.vars.id }}_name"{% endif %}>{{ row.name }}</code></td>
+                        <td><code{% if cookie_field is not null %} id="nowo-cc-name-{{ cookie_field.vars.id }}"{% endif %}>{{ row.name }}</code></td>
                         <td>{{ row.provider }}</td>
                         <td>{{ row.purpose }}</td>
                         <td>{{ row.duration }}</td>
@@ -28,7 +28,7 @@
                                         attr: {
                                             class: 'nowo-cookie-consent__toggle-input nowo-cookie-consent__cookie-toggle-input',
                                             'data-nowo-cookie-name': row.name,
-                                            'aria-labelledby': consent_form.cookies[row.name].vars.id ~ '_name',
+                                            'aria-labelledby': 'nowo-cc-name-' ~ consent_form.cookies[row.name].vars.id,
                                         },
                                     }) -}}
                                     <span class="nowo-cookie-consent__toggle-track nowo-cookie-consent__toggle-track--compact" aria-hidden="true">

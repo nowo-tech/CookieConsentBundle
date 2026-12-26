@@ -64,16 +64,17 @@ final class CategoryToggleMarkupKernelTest extends TestCase
             self::assertStringContainsString('nowo-cookie-consent__toggle-input', $input->getAttribute('class'));
             self::assertSame(0, self::nodeCount($xpath, 'ancestor::summary', $input), $category . ': toggle inside <summary>');
 
-            // JS hook: [data-nowo-toggle] wraps the input and is a sibling of <details>.
+            // JS hook: [data-nowo-toggle] wraps the input and is the sibling right before <details> (focus order: switch,
+            // summary, description).
             $wrapper = $input->parentNode;
             self::assertInstanceOf(DOMElement::class, $wrapper);
             self::assertTrue($wrapper->hasAttribute('data-nowo-toggle'));
             self::assertTrue($wrapper->hasAttribute('data-nowo-category-toggle'));
             self::assertSame($block, $wrapper->parentNode);
-            self::assertSame(1, self::nodeCount($xpath, 'preceding-sibling::details[summary]', $wrapper));
+            self::assertSame(1, self::nodeCount($xpath, 'following-sibling::*[1][self::details][summary]', $wrapper));
 
             $titleId = $input->getAttribute('aria-labelledby');
-            self::assertSame($input->getAttribute('id') . '_title', $titleId);
+            self::assertSame('nowo-cc-title-' . $input->getAttribute('id'), $titleId);
             $title = self::first($xpath, '//*[@id="' . $titleId . '"]');
             self::assertInstanceOf(DOMElement::class, $title);
             self::assertStringContainsString('nowo-cookie-consent__category-title', $title->getAttribute('class'));
@@ -85,9 +86,11 @@ final class CategoryToggleMarkupKernelTest extends TestCase
                 self::assertTrue($input->hasAttribute('checked'));
                 $badge = self::first($xpath, '//*[@id="' . $input->getAttribute('aria-describedby') . '"]');
                 self::assertInstanceOf(DOMElement::class, $badge);
+                self::assertSame('nowo-cc-badge-' . $input->getAttribute('id'), $badge->getAttribute('id'));
                 self::assertStringContainsString('nowo-cookie-consent__category-badge', $badge->getAttribute('class'));
             } else {
                 self::assertFalse($input->hasAttribute('disabled'));
+                self::assertFalse($input->hasAttribute('checked'), $category . ': optional category ticked by default');
                 self::assertFalse($input->hasAttribute('aria-describedby'));
             }
         }
@@ -101,6 +104,19 @@ final class CategoryToggleMarkupKernelTest extends TestCase
         $name = self::first($xpath, '//*[@id="' . $cookie->getAttribute('aria-labelledby') . '"]');
         self::assertInstanceOf(DOMElement::class, $name);
         self::assertSame('_ga', trim($name->textContent));
+        self::assertSame('nowo-cc-name-' . $cookie->getAttribute('id'), $name->getAttribute('id'));
+
+        // Optional cookies are not ticked by default (no allowed_by_default in the inventory).
+        foreach (['_ga', '_fbp'] as $optional) {
+            $toggle = self::first($xpath, '//input[@name="cookie_consent[cookies][' . $optional . ']"]');
+            self::assertInstanceOf(DOMElement::class, $toggle);
+            self::assertFalse($toggle->hasAttribute('checked'), $optional . ' ticked by default');
+        }
+
+        // No helper id is a field id: they all carry the nowo-cc- prefix.
+        foreach (self::nodes($xpath, '//*[starts-with(@id, "nowo-cc-")]') as $helper) {
+            self::assertSame(0, self::nodeCount($xpath, '//input[@id="' . $helper->getAttribute('id') . '"]'));
+        }
 
         // Ids are unique.
         $ids = [];

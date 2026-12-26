@@ -28,17 +28,17 @@ describe('bindCategoryToggles', () => {
     expect(summaryClicked).toBe(false);
   });
 
-  it('keeps the details closed when the toggle sits next to it (2.2.1 markup)', () => {
+  it('keeps the details closed when the toggle sits before it (2.2.1 markup)', () => {
     document.body.innerHTML = `
       <div id="cookieconsent">
         <div class="nowo-cookie-consent__category" data-nowo-category="analytics">
+          <span data-nowo-toggle data-nowo-category-toggle>
+            <input type="checkbox" id="cookie_consent_analytics" aria-labelledby="nowo-cc-title-cookie_consent_analytics" />
+          </span>
           <details>
-            <summary><span id="cookie_consent_analytics_title">Analytics</span></summary>
+            <summary><span id="nowo-cc-title-cookie_consent_analytics">Analytics</span></summary>
             <p>Description</p>
           </details>
-          <span data-nowo-toggle data-nowo-category-toggle>
-            <input type="checkbox" id="cookie_consent_analytics" aria-labelledby="cookie_consent_analytics_title" />
-          </span>
         </div>
       </div>
     `;

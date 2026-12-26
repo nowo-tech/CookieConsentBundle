@@ -113,13 +113,14 @@ Target: 2.2.1 (patch, no breaking change).
 ### Fixed
 
 - Category toggles of the preferences step are accessible. The bundle form themes (`cookie_consent_theme.html.twig`
-  and `cookie_consent_theme.tailwind.html.twig`) render the toggle next to the category `<details>`, no longer inside
-  `<summary>`, and name it with `aria-labelledby` pointing at the category title (`<field id>_title`); the required
-  category stays disabled and checked and is described by its "always on" badge (`aria-describedby`,
-  `<field id>_badge`). Screen readers now announce the category name, and axe `label` and `nested-interactive` pass.
+  and `cookie_consent_theme.tailwind.html.twig`) render the toggle just before the category `<details>`, no longer inside
+  `<summary>` (focus and reading order: switch, summary, description), and name it with `aria-labelledby` pointing at
+  the category title (`nowo-cc-title-<field id>`); the required category stays disabled and checked and is described
+  by its "always on" badge (`aria-describedby`, `nowo-cc-badge-<field id>`). Screen readers now announce the category name, and axe `label` and `nested-interactive` pass.
   Clicking or pressing Space on a toggle no longer opens or closes the description. Field names, values and the
-  `data-nowo-toggle` / `data-nowo-category-toggle` hooks are unchanged. The toggle shows a focus ring on keyboard focus.
-- Per-cookie toggles of the granular table are named by the cookie name (`aria-labelledby`, `<field id>_name`).
+  `data-nowo-toggle` / `data-nowo-category-toggle` hooks are unchanged. The toggle and the category summary show a focus ring on keyboard focus
+  (`Highlight` in forced colours).
+- Per-cookie toggles of the granular table are named by the cookie name (`aria-labelledby`, `nowo-cc-name-<field id>`).
 - Demos: PHPUnit uses its own database (`app_test`, `TEST_DATABASE_URL` in `.env.test`), so running `make test`
   before `make test-e2e` no longer leaves the e2e without its seeded profile.
 
