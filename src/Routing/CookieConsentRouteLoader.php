@@ -86,6 +86,9 @@ final class CookieConsentRouteLoader extends Loader
         return $prefix;
     }
 
+    /**
+     * Loads the controllers' attribute routes, moves them under the configured prefix and adds the redirect routes.
+     */
     public function load(mixed $resource, ?string $type = null): RouteCollection
     {
         // A collection of this load only (the imported routes are built fresh for each load: nothing shared is changed).
@@ -122,6 +125,9 @@ final class CookieConsentRouteLoader extends Loader
         return $routes;
     }
 
+    /**
+     * Whether this loader handles the import (`type: nowo_cookie_consent`).
+     */
     public function supports(mixed $resource, ?string $type = null): bool
     {
         return $type === self::TYPE;
