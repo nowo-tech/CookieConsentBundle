@@ -15,7 +15,8 @@ namespace Nowo\CookieConsentBundle\Illustration;
  *
  * Precedence: this provider, then the `illustration.<slot>` configuration; for the bubble only, then the
  * `preferences_bubble_icon`, then the default SVG. When the provider throws, returns an invalid illustration or a
- * cross-origin URL, the bundle falls back to the next step and logs one warning (exception class and slot only).
+ * cross-origin URL, the bundle falls back to the next step and logs one warning per failed fallback step (exception
+ * class and slot only).
  */
 interface CookieConsentIllustrationProviderInterface
 {

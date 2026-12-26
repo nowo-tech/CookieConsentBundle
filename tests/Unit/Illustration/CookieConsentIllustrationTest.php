@@ -64,6 +64,16 @@ final class CookieConsentIllustrationTest extends TestCase
         yield 'encoded NUL' => ['/images/cookie.php%00.webp'];
         yield 'encoded backslash' => ['/images/cookie%5c.webp'];
         yield 'dotfile' => ['/images/.webp'];
+        yield 'double quote (relative)' => ['/images/a"onerror=x.webp'];
+        yield 'single quote (relative)' => ["/images/a'b.webp"];
+        yield 'less-than (relative)' => ['/images/<svg>.webp'];
+        yield 'greater-than (relative)' => ['/images/a>b.webp'];
+        yield 'backtick (relative)' => ['/images/a`b.webp'];
+        yield 'double quote (https)' => ['https://example.com/a"b.webp'];
+        yield 'single quote (https)' => ["https://example.com/a'b.webp"];
+        yield 'less-than (https)' => ['https://example.com/<a.webp'];
+        yield 'greater-than (https)' => ['https://example.com/a>.webp'];
+        yield 'backtick (https)' => ['https://example.com/a`b.webp'];
         yield 'https userinfo' => ['https://user:pass@example.com/cookie.webp'];
         yield 'https no host' => ['https:///cookie.webp'];
         yield 'too long' => ['/' . str_repeat('a', 2044) . '.png'];

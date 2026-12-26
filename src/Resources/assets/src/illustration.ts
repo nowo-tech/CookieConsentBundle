@@ -1,29 +1,50 @@
 /**
  * Bubble illustration motion (2.2, `illustration.motion: subtle`).
  *
- * After the visitor's consent choice in the current page view, the bubble illustration frame gets `is-revealed`
- * once; the bundle stylesheet plays one short pop for it (only under `prefers-reduced-motion: no-preference`).
- * It is never added on page load, and adding it again later replays nothing (the class stays). With
- * `motion: none` the frame has no `--motion-subtle` modifier and nothing is touched.
+ * After each consent choice in the current page view, the bubble illustration frame gets `is-revealed`; the bundle
+ * stylesheet plays one short pop for it (only under `prefers-reduced-motion: no-preference`). When the pop ends
+ * (`animationend`), `is-revealed` is swapped for the terminal `is-settled` class, which has no animation: a bubble
+ * hidden while the modal is open (`--nowo-cc-bubble-display-while-open: none`) and shown again does not replay the
+ * pop. Nothing is added on page load. With `motion: none` the frame has no `--motion-subtle` modifier and nothing is
+ * touched.
  */
 
 export const REVEALED_CLASS = 'is-revealed';
+export const SETTLED_CLASS = 'is-settled';
 
 const SUBTLE_BUBBLE_FRAME =
   '[data-nowo-cc-illustration="bubble"].nowo-cookie-consent__illustration-frame--motion-subtle';
 
+function settle(event: Event): void {
+  const frame = event.currentTarget as HTMLElement;
+  // Ignore animations of descendants (an ornament SVG): only the frame's own pop settles it.
+  if (event.target !== frame) {
+    return;
+  }
+
+  frame.removeEventListener('animationend', settle);
+  frame.classList.remove(REVEALED_CLASS);
+  frame.classList.add(SETTLED_CLASS);
+}
+
 /**
- * Marks the bubble illustration frame(s) as revealed after a consent choice.
+ * Starts one pop of the bubble illustration frame(s) after a consent choice.
  *
- * @returns the number of frames marked for the first time
+ * A frame whose pop has not ended yet is left alone (no restart); a settled frame pops again for the new choice.
+ *
+ * @returns the number of frames that start a pop
  */
 export function revealBubbleIllustration(root: ParentNode = document): number {
   let revealed = 0;
   root.querySelectorAll<HTMLElement>(SUBTLE_BUBBLE_FRAME).forEach((frame) => {
-    if (!frame.classList.contains(REVEALED_CLASS)) {
-      frame.classList.add(REVEALED_CLASS);
-      revealed += 1;
+    if (frame.classList.contains(REVEALED_CLASS)) {
+      return;
     }
+
+    frame.classList.remove(SETTLED_CLASS);
+    frame.classList.add(REVEALED_CLASS);
+    frame.addEventListener('animationend', settle);
+    revealed += 1;
   });
 
   return revealed;

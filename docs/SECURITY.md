@@ -68,7 +68,7 @@ The bundle does **not** expose a CLI that mutates production data, outbound HTTP
 | **Required cookies** | Category `required` cannot be disabled; granular toggles exclude required cookies |
 | **Re-consent after material changes** *(1.25)* | An admin *Yes* to *Ask visitors to consent again?* stores `reconsent_required_at`; `CookieChecker` then treats a `Cookie_Consent` time before it (or an unreadable one) as no consent, so only `required` applies until the visitor answers, and the stale consent cookies are expired on private responses only (a late `kernel.response` listener, after `#[Cache]` is applied, skips responses that are `public` or carry `s-maxage`). The time is the visitor's own cookie: forging it only skips their own re-ask, like forging `Cookie_Consent` itself. Changing the label without answering is refused by the form; CSRF and admin access checks are unchanged |
 | **Config API** | Read-only GET; returns display copy and GUI options, not secrets |
-| **Illustration URLs** *(2.2)* | `CookieConsentIllustration` refuses anything but a same-origin relative path (`/x`, never `//host` or `/\host`, printable ASCII, no backslash) or an `https://` URL without user info, at most 2048 characters, with a `.webp`/`.avif`/`.png`/`.svg` extension after dropping the query and decoding (`.svg` only for ornaments; encoded NUL or backslash refused); https URLs must be on the current request origin when rendered. Values are escaped by Twig. SVG is only used through `<img>` (no script runs, no external fetch), never inlined. A failing provider falls back and logs only the exception class and the slot (no URL, no message) |
+| **Illustration URLs** *(2.2)* | `CookieConsentIllustration` refuses anything but a same-origin relative path (`/x`, never `//host` or `/\host`, printable ASCII, no backslash and no `` " ' < > ` ``; https URLs too) or an `https://` URL without user info, at most 2048 characters, with a `.webp`/`.avif`/`.png`/`.svg` extension after dropping the query and decoding (`.svg` only for ornaments; encoded NUL or backslash refused); https URLs must be on the current request origin when rendered. Values are escaped by Twig. SVG is only used through `<img>` (no script runs, no external fetch), never inlined. A failing provider falls back and logs only the exception class and the slot (no URL, no message) |
 
 Integrators should:
 
@@ -114,7 +114,7 @@ the EDPB cookie banner taskforce (2023) and the CNIL guidance. The bundle's rule
 - **CSP.** Same-origin pictures need only `img-src 'self'`. An `https://` URL is accepted only on the current request
   origin, so no extra `img-src` host is ever needed (there is no allowed-origins list). The markup carries no inline
   `style` attribute (sizes, the dark switch and motion are in the bundle stylesheet) and no new script: the existing
-  `nowo-consent-modal.js` only adds the `is-revealed` class after the consent choice. Policies with
+  `nowo-consent-modal.js` only toggles the `is-revealed` / `is-settled` classes after the consent choice. Policies with
   `style-src-attr 'none'` keep working.
 - **SVG through `<img>` only.** An SVG picture or ornament is rendered as an image document: browsers run no script and
   load no external resource inside it; its own SMIL or CSS animation is allowed. The bundle never inlines a host SVG

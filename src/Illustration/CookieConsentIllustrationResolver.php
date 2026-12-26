@@ -26,7 +26,8 @@ use function is_string;
  * at most once per slot per request and nothing leaks into the next request.
  *
  * A provider that throws, returns an invalid illustration or a cross-origin URL never breaks the page: the next step
- * is used and one warning is logged with the exception class and the slot only (no URL, no message text).
+ * is used and one warning is logged per failed fallback step, with the exception class and the slot only (no URL, no
+ * message text).
  */
 final readonly class CookieConsentIllustrationResolver
 {

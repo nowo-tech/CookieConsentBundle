@@ -276,6 +276,14 @@ describe('cookie-consent.css illustrations (2.2)', () => {
     expect(block).not.toContain('prefers-color-scheme');
   });
 
+  it('hides the modal picture on short viewports so it never squeezes the consent text', () => {
+    expect(block).toMatch(/@media \(max-height: 30rem\) \{\s*\.nowo-cookie-consent__illustration-frame--modal \{\s*display: none;/);
+  });
+
+  it('gives the settled frame no animation, so the pop never replays when the bubble is shown again', () => {
+    expect(block).toMatch(/\.nowo-cookie-consent__illustration-frame--motion-subtle\.is-settled \{\s*animation: none;/);
+  });
+
   it('opts in to motion under no-preference only: one bounded pop after is-revealed, a 2px lift, no loop', () => {
     const motion = block.slice(block.indexOf('@media (prefers-reduced-motion: no-preference)'));
     expect(motion).toContain('.nowo-cookie-consent__illustration-frame--motion-subtle.is-revealed {');

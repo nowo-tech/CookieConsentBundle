@@ -387,7 +387,7 @@ declares them: each is read with today's value as the fallback, so leaving them 
 | `--nowo-cc-box-max-width` | `min(32rem, calc(100vw - 2rem))` | Width of the `box` layout |
 | `--nowo-cc-bubble-z-index` | `1040` | Stacking of the preferences bubble |
 | `--nowo-cc-illustration-size` | `112px` | 2.2: size of the modal header picture at 480px and wider |
-| `--nowo-cc-illustration-size-compact` | `72px` | 2.2: size of the modal header picture below 480px (it is hidden when the header is narrower than 320px) |
+| `--nowo-cc-illustration-size-compact` | `72px` | 2.2: size of the modal header picture below 480px (it is hidden when the header is narrower than 320px or the viewport at most 30rem high) |
 | `--nowo-cc-bubble-offset-top` / `-bottom` | `1.25rem` (`0.75rem` below 480px) | Distance of the bubble from the top / bottom edge. 2.1: never less than the safe area + `0.75rem` (`0.5rem` below 480px) |
 | `--nowo-cc-bubble-offset-inline` | `1.25rem` (`0.75rem` below 480px) | Distance of the bubble from the left / right edge. 2.1: never less than the safe area + `0.75rem` (`0.5rem` below 480px) |
 | `--nowo-cc-bubble-size` | `4.25rem` | 2.1: width and height of the bubble at 480px and wider. Keep it at 44px or more (WCAG 2.5.5 touch target; WCAG 2.5.8 AA asks at least 24px) |
@@ -783,8 +783,8 @@ shows: withdrawing consent stays as easy as giving it.
 
 **URL rules** (checked when the container is built for configuration, and on construction for provider results):
 
-- a relative path starting with one `/` (never `//host` or `/\host`), printable ASCII without backslash, at most 2048
-  characters, or an `https://` URL **on the current request origin** (scheme, host and port; checked when rendering);
+- a relative path starting with one `/` (never `//host` or `/\host`), printable ASCII without backslash or `` " ' < > ` ``, at most 2048
+  characters, or an `https://` URL (same characters) **on the current request origin** (scheme, host and port; checked when rendering);
 - the extension, ignoring the query string and fragment, is `.webp`, `.avif`, `.png` or `.svg` (`.svg` only for the
   ornament). SVG is always rendered through `<img>`, never inline;
 - `width` and `height` equal (square only), 16 to 1024: they reserve the aspect ratio; the shown size comes from CSS;
@@ -796,7 +796,7 @@ shows: withdrawing consent stays as easy as giving it.
 | Slot | Where | Shown at (CSS px) | Deliver | Shape |
 | --- | --- | --- | --- | --- |
 | `bubble` | inside the bubble ring | about 63px at 480px and wider, about 43px below | 192x192 | square, clipped to a circle: keep the subject in the centred circle with a 6% margin |
-| `modal` | modal header, before the title | 112px at 480px and wider, 72px below; hidden in a header narrower than 320px | 336x336 | square, not clipped |
+| `modal` | modal header, before the title | 112px at 480px and wider, 72px below; hidden in a header narrower than 320px or a viewport at most 30rem high | 336x336 | square, not clipped |
 
 Format: WebP (lossless or quality 85 or more), static; AVIF, PNG and SVG are accepted. Transparent background. The art
 must read on light (`#ffffff`) and dark (`#1b1f24`) backgrounds, through its own outline or a `src_dark` variant.
@@ -852,9 +852,9 @@ final class SeasonIllustrations implements CookieConsentIllustrationProviderInte
   `_nowo_cc_illustration.<slot>` of the main request. Keep no state in the provider (FrankenPHP worker mode with
   kernel reset false).
 - **Failure never breaks the page.** When the provider throws, builds an invalid `CookieConsentIllustration` or returns
-  a cross-origin URL, the bundle uses the configured picture (then the icon / default) and logs one `warning` with the
-  exception class and the slot only: no URL, no message text. An invalid or cross-origin ornament drops only the
-  ornament. A provider result never mixes with the configured ornament.
+  a cross-origin URL, the bundle uses the configured picture (then the icon / default) and logs one `warning` per failed
+  fallback step, with the exception class and the slot only: no URL, no message text. An invalid or cross-origin
+  ornament drops only the ornament (with its own warning). A provider result never mixes with the configured ornament.
 
 ### Markup hooks
 
@@ -872,7 +872,7 @@ Public API: renaming them is a breaking change.
 | --- | --- |
 | `data-nowo-cc-illustration` (on the frame) | `bubble`, `modal` |
 | `data-nowo-cc-illustration-part` (on each `<img>`) | `image`, `image-dark`, `ornament` |
-| frame modifiers | `--bubble`, `--modal`, `--has-dark`, `--motion-subtle`; `is-revealed` (set by the script after the consent choice) |
+| frame modifiers | `--bubble`, `--modal`, `--has-dark`, `--motion-subtle`; `is-revealed` (set by the script after the consent choice), then `is-settled` when the pop ends |
 | modal header | `nowo-cookie-consent__header--illustrated` when a picture renders |
 
 The bubble frame sits inside `.nowo-cookie-consent__preferences-bubble-icon` and keeps the accent ring. The modal
@@ -885,7 +885,9 @@ When a dark variant exists, the light bubble picture is lazy too, so the hidden 
 `illustration.motion: subtle` (default `none`):
 
 - one pop of the bubble picture (scale 0.85 to 1 plus a fade, 360ms) after the visitor's consent choice in the current
-  page view: the bundle script adds `is-revealed` once; it never plays on page load;
+  page view: the bundle script adds `is-revealed`, then swaps it for the terminal `is-settled` (no animation) on
+  `animationend`, so showing the bubble again (e.g. with `--nowo-cc-bubble-display-while-open: none`) replays nothing;
+  the next consent choice pops it again; it never plays on page load;
 - a 2px lift of the bubble picture on `:hover` / `:focus-visible` (200ms);
 - no infinite or looping animation (WCAG 2.2.2). Both run only under `prefers-reduced-motion: no-preference` and
   without `html[data-motion='reduce']`; under reduced motion the frame has no animation or transition.

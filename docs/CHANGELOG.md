@@ -122,7 +122,7 @@ Target: 2.2.0 (minor, no breaking change).
   `CookieConsentIllustrationContext` (slot, locale, profile) and `CookieConsentIllustration` (validated on
   construction). Precedence: provider, then `illustration.<slot>`, then (bubble only) `preferences_bubble_icon`, then
   the default SVG. A provider that throws, returns an invalid illustration or a cross-origin URL never breaks the page:
-  the next step is used and one `warning` is logged with the exception class and the slot only. The provider is called
+  the next step is used and one `warning` is logged per failed fallback step, with the exception class and the slot only. The provider is called
   at most once per slot per request, only when the slot renders; the answer is memoised in the request attribute
   `_nowo_cc_illustration.<slot>` (no service state: FrankenPHP worker mode with kernel reset false).
 - Markup hooks (public API): `[data-nowo-cc-illustration="bubble|modal"]` on the new
@@ -135,10 +135,13 @@ Target: 2.2.0 (minor, no breaking change).
   `pointer-events: none`, clipped to the circle in the bubble. An invalid or cross-origin ornament is dropped alone.
   The bundle hides it under `prefers-reduced-motion: reduce` (and `html[data-motion='reduce']`).
 - `illustration.motion: subtle`: one pop of the bubble picture (scale 0.85 to 1 plus a fade, 360ms) after the consent
-  choice in the current page view (the existing script adds `is-revealed` once; never on page load) and a 2px lift on
+  each consent choice in the current page view (the existing script adds `is-revealed`, then swaps it for the terminal
+  `is-settled` on `animationend`, so a bubble hidden while the modal is open does not replay it; never on page load)
+  and a 2px lift on
   `:hover` / `:focus-visible` (200ms). No loop. Opt-in under `prefers-reduced-motion: no-preference` only.
 - Host tokens `--nowo-cc-illustration-size` (default `112px`) and `--nowo-cc-illustration-size-compact` (default `72px`,
-  below 480px) for the modal picture; it is hidden when the modal header is narrower than 320px.
+  below 480px) for the modal picture; it is hidden when the modal header is narrower than 320px and on viewports at
+  most 30rem high (landscape phones), so it never squeezes the consent text.
 
 ### Changed
 

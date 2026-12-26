@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { REVEALED_CLASS, revealBubbleIllustration } from './illustration';
+import { REVEALED_CLASS, SETTLED_CLASS, revealBubbleIllustration } from './illustration';
 
 const subtleBubble =
   '<button data-nowo-open-consent><span class="nowo-cookie-consent__preferences-bubble-icon">'
@@ -11,7 +11,7 @@ describe('revealBubbleIllustration', () => {
     document.body.innerHTML = '';
   });
 
-  it('adds is-revealed once to the subtle bubble frame', () => {
+  it('adds is-revealed once to the subtle bubble frame while its pop runs', () => {
     document.body.innerHTML = subtleBubble;
 
     expect(revealBubbleIllustration()).toBe(1);
@@ -20,6 +20,44 @@ describe('revealBubbleIllustration', () => {
     const frame = document.querySelector('[data-nowo-cc-illustration="bubble"]');
     expect(frame?.classList.contains(REVEALED_CLASS)).toBe(true);
     expect(frame?.className.split(' ').filter((name) => name === REVEALED_CLASS)).toHaveLength(1);
+  });
+
+  it('swaps is-revealed for the terminal is-settled class when the pop ends, so showing the bubble again replays nothing', () => {
+    document.body.innerHTML = subtleBubble;
+    const frame = document.querySelector<HTMLElement>('[data-nowo-cc-illustration="bubble"]')!;
+
+    expect(revealBubbleIllustration()).toBe(1);
+    frame.dispatchEvent(new Event('animationend', { bubbles: true }));
+
+    expect(frame.classList.contains(REVEALED_CLASS)).toBe(false);
+    expect(frame.classList.contains(SETTLED_CLASS)).toBe(true);
+
+    // A later animationend (e.g. the bubble shown again) changes nothing.
+    frame.dispatchEvent(new Event('animationend', { bubbles: true }));
+    expect(frame.classList.contains(REVEALED_CLASS)).toBe(false);
+  });
+
+  it('ignores the animationend of a descendant (an ornament)', () => {
+    document.body.innerHTML = subtleBubble;
+    const frame = document.querySelector<HTMLElement>('[data-nowo-cc-illustration="bubble"]')!;
+
+    revealBubbleIllustration();
+    frame.querySelector('img')!.dispatchEvent(new Event('animationend', { bubbles: true }));
+
+    expect(frame.classList.contains(REVEALED_CLASS)).toBe(true);
+    expect(frame.classList.contains(SETTLED_CLASS)).toBe(false);
+  });
+
+  it('pops once per consent choice: a settled frame pops again for the next choice', () => {
+    document.body.innerHTML = subtleBubble;
+    const frame = document.querySelector<HTMLElement>('[data-nowo-cc-illustration="bubble"]')!;
+
+    revealBubbleIllustration();
+    frame.dispatchEvent(new Event('animationend'));
+    expect(revealBubbleIllustration()).toBe(1);
+
+    expect(frame.classList.contains(REVEALED_CLASS)).toBe(true);
+    expect(frame.classList.contains(SETTLED_CLASS)).toBe(false);
   });
 
   it('touches nothing with motion none (no --motion-subtle modifier)', () => {

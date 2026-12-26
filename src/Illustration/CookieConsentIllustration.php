@@ -32,7 +32,7 @@ use function substr;
  * - `alt` is plain text of at most 160 characters; it is ignored for the bubble (the button already has its label).
  * - `ornament` is an optional decorative SVG stacked over the picture: same URL rules, `.svg` only. An invalid ornament
  *   never fails the picture: it is dropped ({@see self::$ornament} is null and {@see self::$ornamentRejected} true),
- *   and the bundle logs one warning.
+ *   and the bundle logs one warning for it.
  */
 final readonly class CookieConsentIllustration
 {
@@ -47,11 +47,14 @@ final readonly class CookieConsentIllustration
     /** @var list<string> */
     public const ORNAMENT_EXTENSIONS = ['svg'];
 
-    /** Same-origin relative path: one leading slash, not followed by another slash or a backslash; printable ASCII, no backslash. */
-    private const RELATIVE_PATH = '~\A/(?![/\\\\])[\x21-\x5B\x5D-\x7E]*\z~';
+    /**
+     * Same-origin relative path: one leading slash, not followed by another slash or a backslash; printable ASCII
+     * without backslash and without the markup characters " ' < > ` (defence in depth: Twig escapes the attribute too).
+     */
+    private const RELATIVE_PATH = '~\A/(?![/\\\\])[\x21\x23-\x26\x28-\x3B\x3D\x3F-\x5B\x5D-\x5F\x61-\x7E]*\z~';
 
-    /** Absolute https URL: printable ASCII, no backslash. */
-    private const HTTPS_URL = '~\Ahttps://[\x21-\x5B\x5D-\x7E]+\z~i';
+    /** Absolute https URL: printable ASCII without backslash and without " ' < > ` (as RELATIVE_PATH). */
+    private const HTTPS_URL = '~\Ahttps://[\x21\x23-\x26\x28-\x3B\x3D\x3F-\x5B\x5D-\x5F\x61-\x7E]+\z~i';
 
     /** The decorative SVG layer, or null (none given, or dropped because invalid). */
     public ?string $ornament;

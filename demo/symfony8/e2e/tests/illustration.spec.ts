@@ -9,8 +9,10 @@ import { test, expect, type Page } from '@playwright/test';
  *   variant is lazy and never fetched).
  * - No layout shift from the pictures (width/height reserve the box).
  * - Stable hooks, decorative bubble picture inside a labelled button, no inline style.
- * - Motion: no is-revealed on load; one pop after the consent choice; a 2px hover lift; under reduced motion no
- *   animation and the ornament hidden (and not fetched).
+ * - Motion: no is-revealed on load; one pop after the consent choice, then is-settled (no replay when the bubble is
+ *   hidden while the modal is open and shown again); a 2px hover lift; under reduced motion no animation and the
+ *   ornament hidden (and not fetched).
+ * - Short landscape viewport (568x320): the modal picture is hidden and does not take height from the consent text.
  * - axe (wcag2a / 2aa / 21a / 21aa; serious + critical = 0) on the illustrated header and the bubble, light and dark, and the bubble
  *   still reopens the preferences after the choice (withdrawal as easy as consent).
  *
@@ -77,6 +79,26 @@ async function hasBubble(page: Page): Promise<boolean> {
  */
 async function hasLinkedStylesheet(page: Page): Promise<boolean> {
   return (await page.locator('link[data-nowo-cookie-consent-css]').count()) > 0;
+}
+
+type Pop = { name: string; duration: string; iterations: string };
+
+/** Records every animation the bubble frame itself starts (name, duration, iteration count) in window.__pops. */
+async function recordPops(page: Page): Promise<void> {
+  await page.locator(BUBBLE_FRAME).evaluate((node) => {
+    const store = window as unknown as { __pops: Array<{ name: string; duration: string; iterations: string }> };
+    store.__pops = [];
+    node.addEventListener('animationstart', (event) => {
+      if (event.target === node) {
+        const style = getComputedStyle(node);
+        store.__pops.push({ name: (event as AnimationEvent).animationName, duration: style.animationDuration, iterations: style.animationIterationCount });
+      }
+    });
+  });
+}
+
+async function pops(page: Page): Promise<Pop[]> {
+  return page.evaluate(() => (window as unknown as { __pops?: Pop[] }).__pops ?? []);
 }
 
 async function openFresh(page: Page): Promise<void> {
@@ -162,17 +184,61 @@ test.describe('illustrations', () => {
     const frame = page.locator(BUBBLE_FRAME);
     await expect(frame).toHaveClass(/nowo-cookie-consent__illustration-frame--motion-subtle/);
     await expect(frame).not.toHaveClass(/is-revealed/);
+    await recordPops(page);
 
     await page.locator(ACCEPT).locator('visible=true').first().click();
     await expect(page.locator(BANNER)).toBeHidden();
-    await expect(frame).toHaveClass(/is-revealed/);
-    expect(await frame.evaluate((node) => getComputedStyle(node).animationName)).toBe('nowo-cc-illustration-pop');
-    const duration = await frame.evaluate((node) => Number.parseFloat(getComputedStyle(node).animationDuration));
-    expect(duration).toBeLessThanOrEqual(0.4);
-    expect(await frame.evaluate((node) => getComputedStyle(node).animationIterationCount)).toBe('1');
+    await expect.poll(() => pops(page)).toHaveLength(1);
+    const [pop] = await pops(page);
+    expect(pop.name).toBe('nowo-cc-illustration-pop');
+    expect(Number.parseFloat(pop.duration)).toBeLessThanOrEqual(0.4);
+    expect(pop.iterations).toBe('1');
+    // ZQH-L1: when the pop ends, is-revealed is swapped for the terminal is-settled (no animation).
+    await expect(frame).toHaveClass(/is-settled/);
+    await expect(frame).not.toHaveClass(/is-revealed/);
 
     await page.locator('.nowo-cookie-consent__preferences-bubble').hover();
     await expect.poll(() => frame.evaluate((node) => getComputedStyle(node).translate)).toBe('0px -2px');
+  });
+
+  test('the pop plays once per choice even when the bubble hides while the modal is open (ZQH-L1)', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await openFresh(page);
+    test.skip(!(await hasBubble(page)), 'The motion belongs to the bubble; this demo shows a footer link instead');
+
+    // Host token through the CSSOM (no inline style attribute in the markup, CSP-neutral).
+    await page.evaluate(() => document.documentElement.style.setProperty('--nowo-cc-bubble-display-while-open', 'none'));
+    const frame = page.locator(BUBBLE_FRAME);
+    const bubble = page.locator('.nowo-cookie-consent__preferences-bubble');
+    await recordPops(page);
+
+    await page.locator(ACCEPT).locator('visible=true').first().click();
+    await expect(page.locator(BANNER)).toBeHidden();
+    await expect.poll(() => pops(page)).toHaveLength(1);
+    await expect(frame).toHaveClass(/is-settled/);
+
+    // The modal opens (the bubble hides: display none) and closes again (the bubble shows): no replay.
+    await page.evaluate(() => document.documentElement.classList.add('nowo-cookie-consent-open'));
+    await expect(bubble).toBeHidden();
+    await page.evaluate(() => document.documentElement.classList.remove('nowo-cookie-consent-open'));
+    await expect(bubble).toBeVisible();
+    await page.waitForTimeout(500);
+
+    expect(await pops(page)).toHaveLength(1);
+    expect(await frame.evaluate((node) => getComputedStyle(node).animationName)).toBe('none');
+  });
+
+  test('short landscape viewport (568x320): the modal picture is hidden and leaves the text its full height (ZQH-L2)', async ({ page }) => {
+    await page.setViewportSize({ width: 568, height: 320 });
+    await openFresh(page);
+
+    await expect(page.locator(`${MODAL_FRAME}`).locator('visible=true')).toHaveCount(0);
+
+    const intro = page.locator('#cookieconsent [data-nowo-intro]').locator('visible=true').first();
+    const textHeight = () => intro.evaluate((node) => (node.parentElement as HTMLElement).clientHeight);
+    const withPicture = await textHeight();
+    await page.evaluate(() => document.querySelectorAll('[data-nowo-cc-illustration="modal"]').forEach((node) => node.remove()));
+    expect(withPicture).toBe(await textHeight());
   });
 
   test('reduced motion: no animation, and the ornament is hidden and never fetched', async ({ page }) => {

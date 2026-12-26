@@ -1505,7 +1505,10 @@ html[data-theme='dark'] .nowo-cookie-consent.nowo-cookie-consent--dark-mode {
   border-radius: 50%;
 }
 
-/* Modal header: 112px at 480px and wider, 72px below; hidden when the header is narrower than 320px. */
+/*
+ * Modal header: 112px at 480px and wider, 72px below; hidden when the header is narrower than 320px, and on short
+ * viewports (landscape phones, at most 30rem high) so the picture never squeezes the consent text.
+ */
 .nowo-cookie-consent__header--illustrated {
   align-items: center;
   container-type: inline-size;
@@ -1526,6 +1529,12 @@ html[data-theme='dark'] .nowo-cookie-consent.nowo-cookie-consent--dark-mode {
 }
 
 @container (max-width: 319.98px) {
+  .nowo-cookie-consent__illustration-frame--modal {
+    display: none;
+  }
+}
+
+@media (max-height: 30rem) {
   .nowo-cookie-consent__illustration-frame--modal {
     display: none;
   }
@@ -1607,6 +1616,11 @@ html[data-theme='dark'] .nowo-cookie-consent.nowo-cookie-consent--dark-mode {
   html:not([data-motion='reduce']) .nowo-cookie-consent__illustration-frame--motion-subtle.is-revealed {
     animation: nowo-cc-illustration-pop 0.36s ease-out both;
   }
+}
+
+/* Terminal state after the pop (the script swaps is-revealed on animationend): showing the bubble again replays nothing. */
+.nowo-cookie-consent__illustration-frame--motion-subtle.is-settled {
+  animation: none;
 }
 
 /*
