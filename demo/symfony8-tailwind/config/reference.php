@@ -760,6 +760,26 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *         description?: scalar|Param|null, // Default: ""
  *         categories?: list<scalar|Param|null>,
  *     }>,
+ *     illustration?: array{ // 2.2: host pictures for the preferences bubble and the consent modal header (same-origin only; configuration only, not the database).
+ *         provider?: scalar|Param|null, // Optional service id implementing CookieConsentIllustrationProviderInterface (asked first, per slot and request). // Default: null
+ *         motion?: "none"|"subtle"|Param, // "subtle": one pop of the bubble picture after the consent choice and a small hover/focus lift; nothing under prefers-reduced-motion. "none" (default): no motion. // Default: "none"
+ *         bubble?: array{ // Picture inside the bubble accent ring (replaces the icon; always decorative). Deliver 192x192, transparent, at most 48 KB.
+ *             src?: scalar|Param|null, // Same-origin path (e.g. /images/cookie-bubble.webp) or https URL on the current origin; .webp, .avif, .png or .svg. // Default: null
+ *             src_dark?: scalar|Param|null, // Optional dark-theme variant (same rules); shown by the bundle dark selectors, fetched only when shown. // Default: null
+ *             ornament?: scalar|Param|null, // Optional decorative SVG stacked over the picture (same rules, .svg only, at most 16 KB, no external references, motion ending within 5 s and honouring prefers-reduced-motion). Hidden by the bundle under reduced motion. // Default: null
+ *             width?: int|Param, // Default: 192
+ *             height?: int|Param, // Default: 192
+ *         },
+ *         modal?: array{ // Picture in the consent modal header, before the title. Deliver 336x336, transparent, at most 96 KB.
+ *             enabled?: bool|Param, // Show the modal header picture (the provider is asked for this slot only when true). // Default: false
+ *             src?: scalar|Param|null, // Same-origin path (e.g. /images/cookie-modal.webp) or https URL on the current origin; .webp, .avif, .png or .svg. // Default: null
+ *             src_dark?: scalar|Param|null, // Optional dark-theme variant (same rules); shown by the bundle dark selectors, fetched only when shown. // Default: null
+ *             ornament?: scalar|Param|null, // Optional decorative SVG stacked over the picture (same rules, .svg only, at most 16 KB, no external references, motion ending within 5 s and honouring prefers-reduced-motion). Hidden by the bundle under reduced motion. // Default: null
+ *             alt?: scalar|Param|null, // Alternative text, plain text of at most 160 characters; "" (default) = decorative. // Default: ""
+ *             width?: int|Param, // Default: 336
+ *             height?: int|Param, // Default: 336
+ *         },
+ *     },
  *     web_ui?: array{
  *         enabled?: bool|Param, // When false, admin access subscriber is not registered (routes still load; prefer security firewall). // Default: true
  *         layout_template?: scalar|Param|null, // Per-bundle layout override of the admin pages (REQ-UI-003). Null (default) = the UiKit admin layout (nowo_ui_kit.layouts.admin). The layout must render the UiKit canonical blocks (nowo_ui_content, nowo_ui_page_header, …). // Default: null

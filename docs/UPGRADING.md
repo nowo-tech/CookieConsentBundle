@@ -2,6 +2,7 @@
 
 ## Table of contents
 
+- [To 2.2.0](#to-220)
 - [To 2.1.0](#to-210)
 - [To 2.0.0](#to-200)
   - [Before you upgrade](#before-you-upgrade)
@@ -164,6 +165,41 @@
   - [Breaking changes](#breaking-changes-19)
 - [Future versions](#future-versions)
 - [Getting help](#getting-help)
+
+## To 2.2.0
+
+No configuration or code change is required. What changes, and what is new:
+
+- **Default bubble icon.** The cookie SVG is redrawn (a bite, an uneven rim, cut-out chips). It is still a 24x24
+  `currentColor` icon that follows the accent colour. If you compared it in a visual test, update the snapshot; set
+  `preferences_bubble_icon` to keep a drawing of your own.
+- **Modal theme classes in the HTML.** `#cookieconsent` now carries `nowo-cookie-consent--theme-<color_theme>` (and
+  `nowo-cookie-consent--dark-mode`) from the server, as the script already did after loading. If your CSS relied on the
+  short window before the script ran (for example `html[data-theme='dark'] .nowo-cookie-consent:not([class*=theme-])`),
+  set `color_theme` instead.
+- **New opt-in: illustrations.** Give the bubble or the modal header a picture:
+
+  ```yaml
+  nowo_cookie_consent:
+      illustration:
+          motion: subtle              # none (default) | subtle
+          bubble:
+              src: /images/cookie-bubble.webp
+              src_dark: /images/cookie-bubble-dark.webp   # optional
+          modal:
+              enabled: true
+              src: /images/cookie-jar.webp
+              alt: ''                 # '' = decorative
+  ```
+
+  Or implement `CookieConsentIllustrationProviderInterface` and set `illustration.provider` to its service id (for
+  example to switch pictures by season). See CONFIGURATION "Illustrations".
+- **CSP.** Same-origin pictures only need `img-src 'self'`. No new script and no inline style. See SECURITY.
+- If you serve the stylesheet yourself (`link[data-nowo-cookie-consent-css]`), refresh it from
+  `public/bundles/nowocookieconsent/` (`assets:install`).
+- If you override `cookie_consent_preferences_bubble.html.twig`, `cookie_consent.html.twig` or
+  `cookie_consent.tailwind.html.twig`, merge the new `nowo_cookie_consent_illustration(...)` calls to get the pictures;
+  an old override keeps working without them.
 
 ## To 2.1.0
 

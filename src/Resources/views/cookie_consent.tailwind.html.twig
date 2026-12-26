@@ -7,9 +7,11 @@
 {% set show_preferences_label = 'nowo_cookie_consent.show_preferences'|trans({}, 'NowoCookieConsentBundle') %}
 {% set preferences_title = 'nowo_cookie_consent.preferences.title'|trans({}, 'NowoCookieConsentBundle') %}
 {% set preferences_close_label = 'nowo_cookie_consent.preferences.close'|trans({}, 'NowoCookieConsentBundle') %}
+{#- 2.2: optional header picture (illustration.modal.enabled; provider, then config). -#}
+{% set modal_illustration = nowo_cookie_consent_illustration_modal_enabled() ? nowo_cookie_consent_illustration('modal') : null %}
 
 <div id="cookieconsent"
-     class="nowo-cookie-consent fixed inset-0 z-50 hidden p-4{% if two_step %} nowo-cookie-consent--two-step{% endif %}"
+     class="nowo-cookie-consent fixed inset-0 z-50 hidden p-4{% if two_step %} nowo-cookie-consent--two-step{% endif %} nowo-cookie-consent--theme-{{ nowo_cookie_consent_color_theme() }}{% if nowo_cookie_consent_dark_mode() %} nowo-cookie-consent--dark-mode{% endif %}"
      tabindex="-1"
      data-nowo-ui-theme="tailwind"
      data-nowo-open="{{ nowo_cookie_consent_is_open_by_default(app.request.attributes.get('_route'), disabled_routes) }}"
@@ -51,7 +53,8 @@
 
             {% if two_step %}
                 <div class="nowo-cookie-consent__step nowo-cookie-consent__step--banner nowo-cookie-consent__step--active" data-nowo-step="banner">
-                    <div class="nowo-cookie-consent__section-header border-b px-6 py-4">
+                    <div class="nowo-cookie-consent__section-header border-b px-6 py-4{% if modal_illustration is not null %} nowo-cookie-consent__header--illustrated{% endif %}">
+                        {% if modal_illustration is not null %}{{ include('@NowoCookieConsentBundle/_illustration.html.twig', {illustration: modal_illustration, slot: 'modal', motion: 'none'}, with_context: false) }}{% endif %}
                         <h2 id="nowoCookieConsentTitle" class="nowo-cookie-consent__title text-lg font-semibold">
                             {{ nowo_cookie_consent_trans('nowo_cookie_consent.title', display_config ?? null) }}
                         </h2>
@@ -99,7 +102,8 @@
                     </div>
                 </div>
             {% else %}
-                <div class="nowo-cookie-consent__section-header border-b px-6 py-4">
+                <div class="nowo-cookie-consent__section-header border-b px-6 py-4{% if modal_illustration is not null %} nowo-cookie-consent__header--illustrated{% endif %}">
+                    {% if modal_illustration is not null %}{{ include('@NowoCookieConsentBundle/_illustration.html.twig', {illustration: modal_illustration, slot: 'modal', motion: 'none'}, with_context: false) }}{% endif %}
                     <h2 id="nowoCookieConsentTitle" class="nowo-cookie-consent__title text-lg font-semibold">
                         {{ nowo_cookie_consent_trans('nowo_cookie_consent.title', display_config ?? null) }}
                     </h2>

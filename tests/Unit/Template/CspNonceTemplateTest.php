@@ -74,6 +74,8 @@ final class CspNonceTemplateTest extends TestCase
         $twig->addFunction(new TwigFunction('nowo_cookie_consent_preferences_bubble_position', static fn (): string => 'bottom-left'));
         $twig->addFunction(new TwigFunction('nowo_cookie_consent_preferences_bubble_border_color', static fn (): ?string => null));
         $twig->addFunction(new TwigFunction('nowo_cookie_consent_preferences_bubble_icon', static fn (): ?string => null));
+        $twig->addFunction(new TwigFunction('nowo_cookie_consent_illustration', static fn (string $slot): ?object => null));
+        $twig->addFunction(new TwigFunction('nowo_cookie_consent_illustration_motion', static fn (): string => 'none'));
         $twig->addFilter(new TwigFilter('trans', static fn (string $id): string => $id));
 
         return $twig;

@@ -748,6 +748,7 @@ Controllers and Twig use logical names such as `@NowoCookieConsentBundle/cookie_
 | `form/cookie_consent_theme.tailwind.html.twig` | Form theme (Tailwind) |
 | `cookie_consent_preferences_bubble.html.twig` | Floating “cookie settings” bubble button |
 | `_preferences_bubble_icon_default.html.twig` | Default cookie SVG for the preferences bubble |
+| `_illustration.html.twig` | 2.2: one host illustration (bubble or modal slot) with its dark variant and ornament |
 | `cookie_consent_manage_link.html.twig` | Inline link to reopen preferences |
 | `_category_cookie_table.html.twig` | Per-category cookie inventory table (granular mode) |
 | `_preference_sections.html.twig` | Preferences step category blocks |

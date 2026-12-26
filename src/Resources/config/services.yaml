@@ -42,6 +42,10 @@ services:
       - '../../EventListener/CookieConsentConflictListener.php'
       # 1.34: registered by the extension with doctrine.private_entity_manager: true only.
       - '../../EventSubscriber/CookieConsentPrivateManagerBoundarySubscriber.php'
+      # 2.2: value objects and the exception of the illustration port are not services.
+      - '../../Illustration/CookieConsentIllustration.php'
+      - '../../Illustration/CookieConsentIllustrationContext.php'
+      - '../../Illustration/CrossOriginIllustrationException.php'
 
   Nowo\CookieConsentBundle\Clock\SystemClock: ~
 
@@ -152,6 +156,13 @@ services:
       $preferencesBubbleIcon: '%nowo_cookie_consent.preferences_bubble_icon%'
       $yamlPreferenceSections: '%nowo_cookie_consent.preference_sections%'
       $useDatabaseConfig: '%nowo_cookie_consent.use_database_config%'
+
+  # 2.2: stateless; the provider is optional (`illustration.provider` aliases the interface to a host service).
+  Nowo\CookieConsentBundle\Illustration\CookieConsentIllustrationResolver:
+    arguments:
+      $config: '%nowo_cookie_consent.illustration%'
+      $provider: '@?Nowo\CookieConsentBundle\Illustration\CookieConsentIllustrationProviderInterface'
+      $logger: '@?logger'
 
   Nowo\CookieConsentBundle\Config\CookieInventoryProvider:
     arguments:

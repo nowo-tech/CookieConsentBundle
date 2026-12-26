@@ -12,6 +12,7 @@ import { installCustomEventPolyfill } from './custom-event-polyfill';
 import { injectCookieConsentStyles } from './inject-styles';
 import { prepareCsrfForRequest } from './csrf';
 import { applyPreferencesBubbleAccents } from './preferences-bubble';
+import { revealBubbleIllustration } from './illustration';
 import { serializeForm } from './form-serializer';
 import { activateIframesForConsent, readAllowedCategoriesFromModal, readAnsweredCategoriesFromModal } from './iframe-manager';
 import { createBundleLogger, setBundleLogger } from './logger';
@@ -206,6 +207,8 @@ export function initCookieConsent(): void {
             }),
           );
           hideModal();
+          // 2.2 (`illustration.motion: subtle`): one pop of the bubble picture after the choice, never on page load.
+          revealBubbleIllustration();
         }
       };
 

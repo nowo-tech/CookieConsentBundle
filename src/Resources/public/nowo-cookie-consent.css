@@ -1461,6 +1461,194 @@ html[data-theme='dark'] .nowo-cookie-consent.nowo-cookie-consent--dark-mode {
 }
 
 /*
+ * Illustrations (2.2). A host picture in the bubble (inside the accent ring, clipped to its circle) or in the consent
+ * modal header (before the title). The markup carries no inline style: sizes, the dark switch and motion live here.
+ * Public hooks: [data-nowo-cc-illustration="bubble|modal"] on the frame and
+ * [data-nowo-cc-illustration-part="image|image-dark|ornament"] on each image.
+ */
+.nowo-cookie-consent__illustration-frame {
+  display: block;
+  flex-shrink: 0;
+  position: relative;
+}
+
+.nowo-cookie-consent__illustration-frame > img {
+  display: block;
+  height: 100%;
+  width: 100%;
+}
+
+.nowo-cookie-consent__illustration-frame--bubble {
+  border-radius: 50%;
+  height: 100%;
+  overflow: hidden;
+  width: 100%;
+}
+
+.nowo-cookie-consent__preferences-bubble-img {
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.nowo-cookie-consent__illustration {
+  object-fit: contain;
+}
+
+/* The ornament: a decorative SVG stacked over the picture, same box, never a click target. */
+.nowo-cookie-consent__illustration-frame > .nowo-cookie-consent__illustration-ornament {
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+}
+
+.nowo-cookie-consent__illustration-frame--bubble > .nowo-cookie-consent__illustration-ornament {
+  border-radius: 50%;
+}
+
+/*
+ * Modal header: 112px at 480px and wider, 72px below; hidden when the header is narrower than 320px, and on short
+ * viewports (landscape phones, at most 30rem high) so the picture never squeezes the consent text.
+ */
+.nowo-cookie-consent__header--illustrated {
+  align-items: center;
+  container-type: inline-size;
+  display: flex;
+  gap: 1rem;
+}
+
+.nowo-cookie-consent__illustration-frame--modal {
+  height: var(--nowo-cc-illustration-size, 112px);
+  width: var(--nowo-cc-illustration-size, 112px);
+}
+
+@media (max-width: 479.98px) {
+  .nowo-cookie-consent__illustration-frame--modal {
+    height: var(--nowo-cc-illustration-size-compact, 72px);
+    width: var(--nowo-cc-illustration-size-compact, 72px);
+  }
+}
+
+@container (max-width: 319.98px) {
+  .nowo-cookie-consent__illustration-frame--modal {
+    display: none;
+  }
+}
+
+@media (max-height: 30rem) {
+  .nowo-cookie-consent__illustration-frame--modal {
+    display: none;
+  }
+}
+
+/*
+ * Dark variant: the light picture shows by default; the bundle's own dark selectors (the color-scheme: dark rules of
+ * the themes above) show the dark one instead. The bubble follows the modal it comes after. A hidden lazy image is not
+ * fetched, so each visitor downloads one picture.
+ */
+.nowo-cookie-consent__illustration-frame--has-dark > [data-nowo-cc-illustration-part='image-dark'] {
+  display: none;
+}
+
+:is(
+  .nowo-cookie-consent--theme-dark,
+  .nowo-cookie-consent--dark-mode.nowo-cookie-consent--theme-light,
+  .nowo-cookie-consent--theme-dark-turquoise,
+  .nowo-cookie-consent--theme-elegant-black,
+  html[data-theme='dark'] .nowo-cookie-consent:not([class*='nowo-cookie-consent--theme-']),
+  html[data-theme='dark'] .nowo-cookie-consent.nowo-cookie-consent--dark-mode
+) .nowo-cookie-consent__illustration-frame--has-dark > [data-nowo-cc-illustration-part='image'],
+:is(
+  .nowo-cookie-consent--theme-dark,
+  .nowo-cookie-consent--dark-mode.nowo-cookie-consent--theme-light,
+  .nowo-cookie-consent--theme-dark-turquoise,
+  .nowo-cookie-consent--theme-elegant-black,
+  html[data-theme='dark'] .nowo-cookie-consent:not([class*='nowo-cookie-consent--theme-']),
+  html[data-theme='dark'] .nowo-cookie-consent.nowo-cookie-consent--dark-mode
+) ~ .nowo-cookie-consent__preferences-bubble .nowo-cookie-consent__illustration-frame--has-dark > [data-nowo-cc-illustration-part='image'] {
+  display: none;
+}
+
+:is(
+  .nowo-cookie-consent--theme-dark,
+  .nowo-cookie-consent--dark-mode.nowo-cookie-consent--theme-light,
+  .nowo-cookie-consent--theme-dark-turquoise,
+  .nowo-cookie-consent--theme-elegant-black,
+  html[data-theme='dark'] .nowo-cookie-consent:not([class*='nowo-cookie-consent--theme-']),
+  html[data-theme='dark'] .nowo-cookie-consent.nowo-cookie-consent--dark-mode
+) .nowo-cookie-consent__illustration-frame--has-dark > [data-nowo-cc-illustration-part='image-dark'],
+:is(
+  .nowo-cookie-consent--theme-dark,
+  .nowo-cookie-consent--dark-mode.nowo-cookie-consent--theme-light,
+  .nowo-cookie-consent--theme-dark-turquoise,
+  .nowo-cookie-consent--theme-elegant-black,
+  html[data-theme='dark'] .nowo-cookie-consent:not([class*='nowo-cookie-consent--theme-']),
+  html[data-theme='dark'] .nowo-cookie-consent.nowo-cookie-consent--dark-mode
+) ~ .nowo-cookie-consent__preferences-bubble .nowo-cookie-consent__illustration-frame--has-dark > [data-nowo-cc-illustration-part='image-dark'] {
+  display: block;
+}
+
+/*
+ * Motion (illustration.motion: subtle). Opt-in under prefers-reduced-motion: no-preference only: one pop when the
+ * script marks the bubble frame is-revealed after the consent choice (at most 400ms, never on page load, no loop) and a
+ * 2px lift on hover / keyboard focus (at most 200ms). Under reduced motion nothing moves.
+ */
+@keyframes nowo-cc-illustration-pop {
+  from {
+    opacity: 0;
+    scale: 0.85;
+  }
+
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion='reduce']) .nowo-cookie-consent__illustration-frame--motion-subtle {
+    transition: translate 0.2s ease-out;
+  }
+
+  html:not([data-motion='reduce']) .nowo-cookie-consent__preferences-bubble:is(:hover, :focus-visible) .nowo-cookie-consent__illustration-frame--motion-subtle {
+    translate: 0 -2px;
+  }
+
+  html:not([data-motion='reduce']) .nowo-cookie-consent__illustration-frame--motion-subtle.is-revealed {
+    animation: nowo-cc-illustration-pop 0.36s ease-out both;
+  }
+}
+
+/* Terminal state after the pop (the script swaps is-revealed on animationend): showing the bubble again replays nothing. */
+.nowo-cookie-consent__illustration-frame--motion-subtle.is-settled {
+  animation: none;
+}
+
+/*
+ * Safety net: the bundle cannot inspect an ornament SVG, so under reduced motion (the media query, or the
+ * html[data-motion='reduce'] page switch) the ornament layer is hidden (lazy, so not fetched either) and the frame
+ * has no animation or transition.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .nowo-cookie-consent__illustration-frame {
+    animation: none;
+    transition: none;
+  }
+
+  .nowo-cookie-consent__illustration-frame > [data-nowo-cc-illustration-part='ornament'] {
+    display: none;
+  }
+}
+
+[data-motion='reduce'] .nowo-cookie-consent__illustration-frame {
+  animation: none;
+  transition: none;
+}
+
+[data-motion='reduce'] .nowo-cookie-consent__illustration-frame > [data-nowo-cc-illustration-part='ornament'] {
+  display: none;
+}
+
+/*
  * Compact first layer on phones (1.23, MUX-151). Below 640px: tighter insets, the intro clamped to
  * --nowo-cc-intro-lines-phone lines (default 3) with a "Show more" toggle (intro-more.ts adds
  * nowo-cookie-consent--intro-clamp only when the template has the toggle, so a host template is never cut without a

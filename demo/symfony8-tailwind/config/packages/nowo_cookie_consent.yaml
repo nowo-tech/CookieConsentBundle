@@ -26,3 +26,16 @@ nowo_cookie_consent:
     security:
         allow_unauthenticated: true
         access_roles: [ROLE_ADMIN]
+    # 2.2: demo illustrations (SVG served from public/images/illustration; a real host would ship WebP). The bubble
+    # picture replaces the playground emoji icon (precedence: provider, config, custom icon, default SVG).
+    illustration:
+        motion: subtle
+        bubble:
+            src: /images/illustration/cookie-bubble.svg
+            src_dark: /images/illustration/cookie-bubble-dark.svg
+            ornament: /images/illustration/snow.svg
+        modal:
+            enabled: true
+            src: /images/illustration/cookie-jar.svg
+            src_dark: /images/illustration/cookie-jar-dark.svg
+            alt: ''

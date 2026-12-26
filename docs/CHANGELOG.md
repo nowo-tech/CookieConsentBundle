@@ -107,6 +107,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Target: 2.2.0 (minor, no breaking change).
+
+### Added
+
+- Illustrations for the preferences bubble and the consent modal header (2.2, requested by Beacon). New
+  `illustration` configuration: `bubble` (`src`, `src_dark`, `ornament`, `width`, `height`; default 192) and `modal`
+  (`enabled`, default `false`; `src`, `src_dark`, `ornament`, `alt`, `width`, `height`; default 336), plus
+  `motion: none|subtle` (default `none`) and `provider`. Pictures are same-origin only: a relative path or an `https://`
+  URL on the current request origin, `.webp`, `.avif`, `.png` or `.svg` (always through `<img>`, never inline), square,
+  16 to 1024. Configuration only (no database or admin field). The bundle still ships no host artwork.
+- Port `Nowo\CookieConsentBundle\Illustration\CookieConsentIllustrationProviderInterface`
+  (`illustrationFor(CookieConsentIllustrationContext): ?CookieConsentIllustration`), with the value objects
+  `CookieConsentIllustrationContext` (slot, locale, profile) and `CookieConsentIllustration` (validated on
+  construction). Precedence: provider, then `illustration.<slot>`, then (bubble only) `preferences_bubble_icon`, then
+  the default SVG. A provider that throws, returns an invalid illustration or a cross-origin URL never breaks the page:
+  the next step is used and one `warning` is logged per failed fallback step, with the exception class and the slot only. The provider is called
+  at most once per slot per request, only when the slot renders; the answer is memoised in the request attribute
+  `_nowo_cc_illustration.<slot>` (no service state: FrankenPHP worker mode with kernel reset false).
+- Markup hooks (public API): `[data-nowo-cc-illustration="bubble|modal"]` on the new
+  `nowo-cookie-consent__illustration-frame` wrapper and `[data-nowo-cc-illustration-part="image|image-dark|ornament"]`
+  on each `<img>`. The dark variant is a second lazy `<img>` switched by the bundle's own dark selectors (theme classes
+  and `html[data-theme='dark']`), so each visitor downloads one picture when the stylesheet is linked in the first
+  layout (`data-nowo-cookie-consent-css`; with runtime injection the bubble may fetch both). `width`/`height` reserve the aspect ratio
+  (no layout shift). No inline `style` and no new script file.
+- Ornament layer: an optional decorative SVG (`.svg` only) stacked over the picture, `alt=""`, `aria-hidden="true"`,
+  `pointer-events: none`, clipped to the circle in the bubble. An invalid or cross-origin ornament is dropped alone.
+  The bundle hides it under `prefers-reduced-motion: reduce` (and `html[data-motion='reduce']`).
+- `illustration.motion: subtle`: one pop of the bubble picture (scale 0.85 to 1 plus a fade, 360ms) after the consent
+  each consent choice in the current page view (the existing script adds `is-revealed`, then swaps it for the terminal
+  `is-settled` on `animationend`, so a bubble hidden while the modal is open does not replay it; never on page load)
+  and a 2px lift on
+  `:hover` / `:focus-visible` (200ms). No loop. Opt-in under `prefers-reduced-motion: no-preference` only.
+- Host tokens `--nowo-cc-illustration-size` (default `112px`) and `--nowo-cc-illustration-size-compact` (default `72px`,
+  below 480px) for the modal picture; it is hidden when the modal header is narrower than 320px and on viewports at
+  most 30rem high (landscape phones), so it never squeezes the consent text.
+
+### Changed
+
+- The default bubble icon is redrawn as a hand-made monochrome cookie: a bite out of the top right, an uneven rim and
+  five chips cut out (`fill-rule="evenodd"`), `currentColor`, 24x24 viewBox, under 1 KB, on the icon sanitizer
+  allow-list. It still follows the accent colour and the themes.
+- The modal root now carries its theme modifier classes (`nowo-cookie-consent--theme-*`, `--dark-mode`) in the server
+  HTML too, as the script already set them, so theme-dependent styles (such as the dark picture) apply before the
+  script runs.
+
 ## [2.1.0] - 2026-12-25
 
 ### Added

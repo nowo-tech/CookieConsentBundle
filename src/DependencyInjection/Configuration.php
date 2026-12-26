@@ -10,6 +10,8 @@ use InvalidArgumentException;
 use Nowo\CookieConsentBundle\Config\PreferencesBubbleIconSanitizer;
 use Nowo\CookieConsentBundle\Enum\CategoryEnum;
 use Nowo\CookieConsentBundle\Enum\DisabledRoutesEnum;
+use Nowo\CookieConsentBundle\Illustration\CookieConsentIllustration;
+use Nowo\CookieConsentBundle\Illustration\CookieConsentIllustrationResolver;
 use Nowo\TransactionDoctrine\Symfony\Conflict\ConflictResponsePolicy;
 use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
 use Symfony\Component\Config\Definition\Builder\TreeBuilder;
@@ -92,6 +94,7 @@ final class Configuration implements ConfigurationInterface
         $this->addDoctrineToUseCookieInventorySections($rootNode);
         $this->addCookieInventoryToRouteTargetingModeSections($rootNode);
         $this->addTargetRoutesToPreferenceSectionsSections($rootNode);
+        $this->addIllustrationSection($rootNode);
         $this->addWebUiSection($rootNode);
         $this->addSecurityToConflictResponseSections($rootNode);
 
@@ -337,6 +340,145 @@ final class Configuration implements ConfigurationInterface
                     ->end()
                 ->end()
             ->end();
+    }
+
+    /**
+     * Adds the `illustration` settings (2.2): bubble and modal pictures, motion and the provider port.
+     */
+    private function addIllustrationSection(ArrayNodeDefinition $rootNode): void
+    {
+        $rootNode
+            ->children()
+                ->arrayNode('illustration')
+                    ->info('2.2: host pictures for the preferences bubble and the consent modal header (same-origin only; configuration only, not the database).')
+                    ->addDefaultsIfNotSet()
+                    ->children()
+                        ->scalarNode('provider')
+                            ->defaultNull()
+                            ->info('Optional service id implementing CookieConsentIllustrationProviderInterface (asked first, per slot and request).')
+                        ->end()
+                        ->enumNode('motion')
+                            ->values(CookieConsentIllustrationResolver::MOTIONS)
+                            ->defaultValue(CookieConsentIllustrationResolver::MOTION_NONE)
+                            ->info('"subtle": one pop of the bubble picture after the consent choice and a small hover/focus lift; nothing under prefers-reduced-motion. "none" (default): no motion.')
+                        ->end()
+                        ->append($this->illustrationSlotNode('bubble', 192))
+                        ->append($this->illustrationSlotNode('modal', 336))
+                    ->end()
+                ->end()
+            ->end();
+    }
+
+    /**
+     * One illustration slot (`bubble` or `modal`): src, src_dark, ornament, width, height; the modal adds enabled and alt.
+     */
+    private function illustrationSlotNode(string $slot, int $size): ArrayNodeDefinition
+    {
+        $node = (new TreeBuilder($slot))->getRootNode();
+        $node->info($slot === 'bubble'
+            ? 'Picture inside the bubble accent ring (replaces the icon; always decorative). Deliver 192x192, transparent, at most 48 KB.'
+            : 'Picture in the consent modal header, before the title. Deliver 336x336, transparent, at most 96 KB.');
+        $node->addDefaultsIfNotSet();
+        $children = $node->children();
+
+        if ($slot === 'modal') {
+            $children->booleanNode('enabled')->defaultFalse()->info('Show the modal header picture (the provider is asked for this slot only when true).')->end();
+        }
+
+        $children
+            ->scalarNode('src')
+                ->defaultNull()
+                ->info('Same-origin path (e.g. /images/cookie-' . $slot . '.webp) or https URL on the current origin; .webp, .avif, .png or .svg.')
+                ->validate()
+                    ->ifTrue(static fn (mixed $v): bool => !self::isIllustrationUrl($v, CookieConsentIllustration::IMAGE_EXTENSIONS))
+                    ->thenInvalid('illustration.' . $slot . '.src must be a same-origin path or https URL ending in .webp, .avif, .png or .svg, got %s.')
+                ->end()
+            ->end()
+            ->scalarNode('src_dark')
+                ->defaultNull()
+                ->info('Optional dark-theme variant (same rules); shown by the bundle dark selectors, fetched only when shown.')
+                ->validate()
+                    ->ifTrue(static fn (mixed $v): bool => !self::isIllustrationUrl($v, CookieConsentIllustration::IMAGE_EXTENSIONS))
+                    ->thenInvalid('illustration.' . $slot . '.src_dark must be a same-origin path or https URL ending in .webp, .avif, .png or .svg, got %s.')
+                ->end()
+            ->end()
+            ->scalarNode('ornament')
+                ->defaultNull()
+                ->info('Optional decorative SVG stacked over the picture (same rules, .svg only, at most 16 KB, no external references, motion ending within 5 s and honouring prefers-reduced-motion). Hidden by the bundle under reduced motion.')
+                ->validate()
+                    ->ifTrue(static fn (mixed $v): bool => !self::isIllustrationUrl($v, CookieConsentIllustration::ORNAMENT_EXTENSIONS))
+                    ->thenInvalid('illustration.' . $slot . '.ornament must be a same-origin path or https URL ending in .svg, got %s.')
+                ->end()
+            ->end();
+
+        if ($slot === 'modal') {
+            $children
+                ->scalarNode('alt')
+                    ->defaultValue('')
+                    ->info('Alternative text, plain text of at most 160 characters; "" (default) = decorative.')
+                ->end();
+        }
+
+        $children
+            ->integerNode('width')->defaultValue($size)->min(CookieConsentIllustration::MIN_SIZE)->max(CookieConsentIllustration::MAX_SIZE)->end()
+            ->integerNode('height')->defaultValue($size)->min(CookieConsentIllustration::MIN_SIZE)->max(CookieConsentIllustration::MAX_SIZE)->end();
+
+        $node
+            ->validate()
+                ->ifTrue(static fn (array $v): bool => self::illustrationSlotError($v, $slot) !== null)
+                ->then(static function (array $v) use ($slot): array {
+                    throw new InvalidConfigurationException((string) self::illustrationSlotError($v, $slot));
+                })
+            ->end();
+
+        return $node;
+    }
+
+    /**
+     * @param list<string> $extensions
+     */
+    private static function isIllustrationUrl(mixed $value, array $extensions): bool
+    {
+        if ($value === null || $value === '') {
+            return true;
+        }
+
+        if (!is_string($value)) {
+            return false;
+        }
+
+        try {
+            CookieConsentIllustration::assertUrl($value, $extensions, 'url');
+        } catch (InvalidArgumentException) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * The first rule a slot breaks as a whole (square size, alt), or null.
+     *
+     * @param array<string, mixed> $v
+     */
+    private static function illustrationSlotError(array $v, string $slot): ?string
+    {
+        if (($v['width'] ?? null) !== ($v['height'] ?? null)) {
+            return sprintf('illustration.%s.width and height must be equal (square only).', $slot);
+        }
+
+        $src = $v['src'] ?? null;
+        if (!is_string($src) || $src === '') {
+            return null;
+        }
+
+        try {
+            new CookieConsentIllustration($src, null, (string) ($v['alt'] ?? ''), (int) $v['width'], (int) $v['height']);
+        } catch (InvalidArgumentException $exception) {
+            return sprintf('illustration.%s: %s', $slot, $exception->getMessage());
+        }
+
+        return null;
     }
 
     /**
