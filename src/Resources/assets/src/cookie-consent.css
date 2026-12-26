@@ -939,6 +939,7 @@ html[data-theme='dark'] .nowo-cookie-consent.nowo-cookie-consent--dark-mode {
   display: flex;
   flex-direction: column;
   margin: 0;
+  position: relative;
 }
 
 .nowo-cookie-consent .nowo-cookie-consent__category-details,
@@ -1088,6 +1089,35 @@ html[data-theme='dark'] .nowo-cookie-consent.nowo-cookie-consent--dark-mode {
   top: 50%;
   transform: translateY(-50%);
   z-index: 1;
+}
+
+/*
+ * 2.2.1: the category toggle is a sibling placed before <details> (not inside <summary>). It sits over the title row,
+ * centred on the row's minimum height (3.5rem), so it stays in place when the description opens below; on a wrapped
+ * title it lines up with the first line.
+ */
+.nowo-cookie-consent__category--toggle > .nowo-cookie-consent__toggle-wrapper {
+  top: 1.75rem;
+}
+
+.nowo-cookie-consent__toggle-input:focus-visible ~ .nowo-cookie-consent__toggle-track {
+  outline: 2px solid var(--nowo-cc-btn-primary-bg, #30363c);
+  outline-offset: 2px;
+}
+
+/* <details> clips with overflow: hidden, so the summary ring is drawn inside the row. */
+.nowo-cookie-consent .nowo-cookie-consent__category-title-row:focus-visible,
+.nowo-cookie-consent__category-title-row:focus-visible {
+  outline: 2px solid var(--nowo-cc-btn-primary-bg, #30363c);
+  outline-offset: -2px;
+}
+
+@media (forced-colors: active) {
+  .nowo-cookie-consent__toggle-input:focus-visible ~ .nowo-cookie-consent__toggle-track,
+  .nowo-cookie-consent .nowo-cookie-consent__category-title-row:focus-visible,
+  .nowo-cookie-consent__category-title-row:focus-visible {
+    outline-color: Highlight;
+  }
 }
 
 .nowo-cookie-consent__toggle-input {

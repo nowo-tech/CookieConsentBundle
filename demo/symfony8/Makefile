@@ -4,7 +4,7 @@
 COMPOSE_BIN := $(shell docker compose version >/dev/null 2>&1 && echo "docker compose" || echo "docker-compose")
 dc = $(SHELL) -c '$(COMPOSE_BIN) $(1)'
 
-.PHONY: help up down build install shell logs test test-coverage cache-clear update-bundle ensure-up restart setup-db composer-install test-e2e demo-screenshots
+.PHONY: help up down build install shell logs test test-coverage cache-clear update-bundle ensure-up restart setup-db setup-test-db composer-install test-e2e demo-screenshots
 
 BUNDLE_ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../..)
 export DOCKER_CONFIG := $(BUNDLE_ROOT)/.docker
@@ -95,11 +95,16 @@ shell: ensure-up
 logs:
 	@$(call dc,logs -f)
 
+# 2.2.1: PHPUnit drops and recreates the schema of its own database (app_test, .env.test), never the `app` database
+# the demo and the e2e use, so the run order of `make test` and `make test-e2e` no longer matters.
+setup-test-db: setup-db
+	@$(call dc,exec -T -e APP_ENV=test php php bin/console doctrine:database:create --if-not-exists --env=test)
+
 # REQ-DEMO-007: sync mounted bundle before tests
-test: ensure-up update-bundle setup-db
+test: ensure-up update-bundle setup-test-db
 	@$(call dc,exec -e APP_ENV=test php composer test)
 
-test-coverage: ensure-up setup-db
+test-coverage: ensure-up setup-test-db
 	@$(call dc,exec -e APP_ENV=test php composer test-coverage)
 
 cache-clear: ensure-up

@@ -1,0 +1,6 @@
+# 2.2.1: PHPUnit uses its own database (app_test), never the `app` database the running demo and the Playwright e2e
+# read. The container's DATABASE_URL (docker-compose) wins over .env.test, so the test env reads TEST_DATABASE_URL,
+# which only .env.test sets. `make test` creates the database first.
+doctrine:
+    dbal:
+        url: '%env(resolve:TEST_DATABASE_URL)%'

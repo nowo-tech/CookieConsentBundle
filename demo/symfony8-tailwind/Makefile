@@ -4,7 +4,7 @@
 COMPOSE_BIN := $(shell docker compose version >/dev/null 2>&1 && echo "docker compose" || echo "docker-compose")
 dc = $(SHELL) -c '$(COMPOSE_BIN) $(1)'
 
-.PHONY: help up down build install shell logs test test-coverage cache-clear update-bundle ensure-up restart setup-db composer-install test-e2e-prominence
+.PHONY: help up down build install shell logs test test-coverage cache-clear update-bundle ensure-up restart setup-db setup-test-db composer-install test-e2e-prominence
 
 BUNDLE_ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../..)
 export DOCKER_CONFIG := $(BUNDLE_ROOT)/.docker
@@ -93,11 +93,16 @@ shell: ensure-up
 logs:
 	@$(call dc,logs -f)
 
+# 2.2.1: PHPUnit drops and recreates the schema of its own database (app_test, .env.test), never the `app` database
+# the demo and the e2e use, so the run order of `make test` and `make test-e2e` no longer matters.
+setup-test-db: setup-db
+	@$(call dc,exec -T -e APP_ENV=test php php bin/console doctrine:database:create --if-not-exists --env=test)
+
 # REQ-DEMO-007: sync mounted bundle before tests
-test: ensure-up update-bundle setup-db
+test: ensure-up update-bundle setup-test-db
 	@$(call dc,exec -e APP_ENV=test php composer test)
 
-test-coverage: ensure-up setup-db
+test-coverage: ensure-up setup-test-db
 	@$(call dc,exec -e APP_ENV=test php composer test-coverage)
 
 cache-clear: ensure-up
@@ -112,7 +117,7 @@ update-bundle: ensure-up
 # Optional: monorepo helper absent on standalone GitHub Actions checkout (REQ-MAKE-009).
 -include $(BUNDLE_ROOT)/../.scripts/Makefile.demo-update-deps.mk
 
-# Audit JD-M1 (1.23): the equal-prominence Playwright check of ../symfony8/e2e against this Tailwind demo (2.2: plus illustration.spec.ts).
+# Audit JD-M1 (1.23): the equal-prominence Playwright check of ../symfony8/e2e against this Tailwind demo (2.2: plus illustration.spec.ts; 2.2.1: plus category-toggle-a11y.spec.ts).
 PLAYWRIGHT_IMAGE ?= mcr.microsoft.com/playwright:v1.63.0-jammy
 
 test-e2e-prominence: ensure-up
@@ -122,4 +127,4 @@ test-e2e-prominence: ensure-up
 		-v "$(CURDIR)/../symfony8/e2e:/e2e" -w /e2e \
 		-e DEMO_BASE_URL=http://127.0.0.1:$$PORT \
 		$(PLAYWRIGHT_IMAGE) \
-		bash -lc 'npm install --no-fund --no-audit && npx playwright test equal-prominence illustration --project=chromium --project=prominence-webkit'
+		bash -lc 'npm install --no-fund --no-audit && npx playwright test equal-prominence illustration category-toggle-a11y --project=chromium --project=prominence-webkit'
