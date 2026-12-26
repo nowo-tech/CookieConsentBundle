@@ -12,6 +12,7 @@ use Nowo\CookieConsentBundle\Enum\CategoryEnum;
 use Nowo\CookieConsentBundle\Enum\DisabledRoutesEnum;
 use Nowo\CookieConsentBundle\Illustration\CookieConsentIllustration;
 use Nowo\CookieConsentBundle\Illustration\CookieConsentIllustrationResolver;
+use Nowo\CookieConsentBundle\Routing\CookieConsentRouteLoader;
 use Nowo\TransactionDoctrine\Symfony\Conflict\ConflictResponsePolicy;
 use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
 use Symfony\Component\Config\Definition\Builder\TreeBuilder;
@@ -513,6 +514,14 @@ final class Configuration implements ConfigurationInterface
                     ->min(1)
                     ->max(200)
                     ->info('Default page size for admin cookie definition lists.')
+                ->end()
+                ->scalarNode('route_prefix')
+                    ->defaultValue(CookieConsentRouteLoader::DEFAULT_PREFIX)
+                    ->info('2.3.0: path prefix of the admin pages inside the routing.yaml import (route names unchanged). A literal path: leading slash, lowercase kebab-case segments, no trailing slash; read at container build, so no %env()%.')
+                ->end()
+                ->booleanNode('route_prefix_redirects')
+                    ->defaultTrue()
+                    ->info('2.3.0: with a route_prefix other than /cookie-consent-config, the old paths redirect (301 GET/HEAD, 308 otherwise; query string kept; lowest priority; same access check). False: the old paths answer 404.')
                 ->end()
             ->end();
     }

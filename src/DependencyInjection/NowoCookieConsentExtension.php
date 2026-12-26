@@ -38,6 +38,7 @@ use Nowo\CookieConsentBundle\Repository\CookieConsentConfigRepository;
 use Nowo\CookieConsentBundle\Repository\CookieConsentConfigTranslationRepository;
 use Nowo\CookieConsentBundle\Repository\CookieDefinitionRepository;
 use Nowo\CookieConsentBundle\Repository\CookieDefinitionTranslationRepository;
+use Nowo\CookieConsentBundle\Routing\CookieConsentRouteLoader;
 use Nowo\CookieConsentBundle\Security\AllowAllCookieConsentAccessChecker;
 use Nowo\CookieConsentBundle\Security\ConfigurableCookieConsentAccessChecker;
 use Nowo\CookieConsentBundle\Security\CookieConsentAccessCheckerInterface;
@@ -217,6 +218,9 @@ final class NowoCookieConsentExtension extends Extension implements PrependExten
         $container->setParameter('nowo_cookie_consent.web_ui.layout_template', $webUi['layout_template']);
         $container->setParameter('nowo_cookie_consent.web_ui.templates', $webUi['templates'] + Configuration::PAGE_TEMPLATES);
         $container->setParameter('nowo_cookie_consent.web_ui.list_page_size', $webUi['list_page_size']);
+        // 2.3.0: build-time route prefix (an env placeholder fails here: the routes are dumped once).
+        $container->setParameter('nowo_cookie_consent.web_ui.route_prefix', CookieConsentRouteLoader::assertValidPrefix($container->resolveEnvPlaceholders($webUi['route_prefix'])));
+        $container->setParameter('nowo_cookie_consent.web_ui.route_prefix_redirects', $webUi['route_prefix_redirects']);
 
         $security = $config['security'];
         $container->setParameter('nowo_cookie_consent.security.access_roles', $security['access_roles']);

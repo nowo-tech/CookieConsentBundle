@@ -61,6 +61,7 @@ final class CookieConsentTestKernel extends Kernel
      *                                DoctrineBundle 3.4 `auto_discover_entities` does)
      * @param array<string, class-string> $hostServiceClasses bundle service ids the host redefines with a class of its
      *                                                        own (`Id: { class: App\X }` in its services.yaml), autowired
+     * @param string|null $routeImportPrefix `prefix` of the bundle routing.yaml import (2.3.0 route_prefix tests)
      */
     public function __construct(
         private readonly bool $withSecurity,
@@ -73,8 +74,9 @@ final class CookieConsentTestKernel extends Kernel
         private readonly array $publicIds = [],
         private readonly bool $hostDefaultDriver = false,
         private readonly array $hostServiceClasses = [],
+        private readonly ?string $routeImportPrefix = null,
     ) {
-        $this->cacheKey = hash('xxh128', serialize([$withSecurity, $bundleConfig, $hostParameters, $frameworkConfig, $importBundleRoutes, $doctrineConfig, $routeNamePrefix, $publicIds, $hostDefaultDriver, $hostServiceClasses]));
+        $this->cacheKey = hash('xxh128', serialize([$withSecurity, $bundleConfig, $hostParameters, $frameworkConfig, $importBundleRoutes, $doctrineConfig, $routeNamePrefix, $publicIds, $hostDefaultDriver, $hostServiceClasses, $routeImportPrefix]));
         parent::__construct('test', false);
     }
 
@@ -190,6 +192,9 @@ final class CookieConsentTestKernel extends Kernel
             $import = $routes->import(__DIR__ . '/../../../src/Resources/config/routing.yaml');
             if ($this->routeNamePrefix !== null) {
                 $import->namePrefix($this->routeNamePrefix);
+            }
+            if ($this->routeImportPrefix !== null) {
+                $import->prefix($this->routeImportPrefix);
             }
         }
     }
