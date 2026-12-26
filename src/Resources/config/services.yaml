@@ -218,6 +218,15 @@ services:
   Nowo\CookieConsentBundle\Entity\CookieConsentLog:
     autowire: false
 
+  # 2.3.0: route loader of routing.yaml (`type: nowo_cookie_consent`): web_ui.route_prefix and the old-path redirects.
+  Nowo\CookieConsentBundle\Routing\CookieConsentRouteLoader:
+    autowire: false
+    autoconfigure: false
+    arguments:
+      $routePrefix: '%nowo_cookie_consent.web_ui.route_prefix%'
+      $redirects: '%nowo_cookie_consent.web_ui.route_prefix_redirects%'
+    tags: ['routing.loader']
+
   nowo_cookie_consent.translation.loader.array:
     class: Symfony\Component\Translation\Loader\ArrayLoader
     tags:

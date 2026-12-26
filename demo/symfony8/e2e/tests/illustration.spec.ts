@@ -13,6 +13,8 @@ import { test, expect, type Page } from '@playwright/test';
  *   hidden while the modal is open and shown again); a 2px hover lift; under reduced motion no animation and the
  *   ornament hidden (and not fetched).
  * - Short landscape viewport (568x320): the modal picture is hidden and does not take height from the consent text.
+ * - Runtime motion off (2.3.0): html[data-nowo-cc-motion="none"] and --nowo-cc-motion: none stop the pop and the lift
+ *   and hide the ornament (not fetched) with motion: subtle configured; removing the switch plays no stale pop.
  * - axe (wcag2a / 2aa / 21a / 21aa; serious + critical = 0) on the illustrated header and the bubble, light and dark, and the bubble
  *   still reopens the preferences after the choice (withdrawal as easy as consent).
  *
@@ -99,6 +101,35 @@ async function recordPops(page: Page): Promise<void> {
 
 async function pops(page: Page): Promise<Pop[]> {
   return page.evaluate(() => (window as unknown as { __pops?: Pop[] }).__pops ?? []);
+}
+
+/**
+ * 2.3.0: sets the runtime motion switch on <html> as soon as the element exists (before the body is parsed and laid
+ * out, like a server-rendered attribute), so a lazy ornament hidden by it is never fetched. Init scripts run before
+ * <html> exists, hence the observer.
+ */
+async function motionOffBeforeFirstRender(page: Page, hook: 'attribute' | 'token'): Promise<void> {
+  await page.addInitScript((kind) => {
+    const apply = (): boolean => {
+      const root = document.documentElement;
+      if (!root) {
+        return false;
+      }
+      if (kind === 'attribute') {
+        root.setAttribute('data-nowo-cc-motion', 'none');
+      } else {
+        root.style.setProperty('--nowo-cc-motion', 'none');
+      }
+      return true;
+    };
+    if (!apply()) {
+      new MutationObserver((_records, observer) => {
+        if (apply()) {
+          observer.disconnect();
+        }
+      }).observe(document, { childList: true });
+    }
+  }, hook);
 }
 
 async function openFresh(page: Page): Promise<void> {
@@ -258,6 +289,69 @@ test.describe('illustrations', () => {
     expect(await frame.evaluate((node) => getComputedStyle(node).animationName)).toBe('none');
     await page.locator('.nowo-cookie-consent__preferences-bubble').hover();
     expect(await frame.evaluate((node) => getComputedStyle(node).translate)).toBe('none');
+  });
+
+  // 2.3.0 public API: the runtime switch (attribute, primary) and the token (style query, where supported).
+  for (const hook of ['attribute', 'token'] as const) {
+    test(`runtime motion off (${hook}): no pop, no lift, the ornament hidden and never fetched, the bubble still reopens`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await motionOffBeforeFirstRender(page, hook);
+      const files = recordPictureRequests(page);
+      await openFresh(page);
+      test.skip(!(await hasBubble(page)), 'The motion and the ornament belong to the bubble; this demo shows a footer link instead');
+
+      const frame = page.locator(BUBBLE_FRAME);
+      // The build-time choice is still subtle: only the runtime switch turns it off.
+      await expect(frame).toHaveClass(/nowo-cookie-consent__illustration-frame--motion-subtle/);
+      await expect(page.locator(`${BUBBLE_FRAME} [data-nowo-cc-illustration-part="ornament"]`)).toBeHidden();
+      if (await hasLinkedStylesheet(page)) {
+        expect(files).not.toContain('snow.svg');
+      }
+      await recordPops(page);
+
+      await page.locator(ACCEPT).locator('visible=true').first().click();
+      await expect(page.locator(BANNER)).toBeHidden();
+      await page.waitForTimeout(500);
+      expect(await pops(page)).toHaveLength(0);
+      expect(await frame.evaluate((node) => getComputedStyle(node).animationName)).toBe('none');
+      // Nothing waits for an animationend that never comes.
+      await expect(frame).toHaveClass(/is-settled/);
+      await expect(frame).not.toHaveClass(/is-revealed/);
+
+      const bubble = page.locator('.nowo-cookie-consent__preferences-bubble');
+      await bubble.hover();
+      expect(await frame.evaluate((node) => getComputedStyle(node).translate)).toBe('none');
+
+      // Withdrawing consent stays as easy as giving it.
+      await bubble.focus();
+      await page.keyboard.press('Enter');
+      await expect(page.locator(BANNER)).toBeVisible();
+    });
+  }
+
+  test('runtime motion back on: the next consent choice pops normally', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await motionOffBeforeFirstRender(page, 'attribute');
+    await openFresh(page);
+    test.skip(!(await hasBubble(page)), 'The motion belongs to the bubble; this demo shows a footer link instead');
+
+    const frame = page.locator(BUBBLE_FRAME);
+    await page.locator(ACCEPT).locator('visible=true').first().click();
+    await expect(page.locator(BANNER)).toBeHidden();
+    await expect(frame).toHaveClass(/is-settled/);
+
+    await page.evaluate(() => document.documentElement.removeAttribute('data-nowo-cc-motion'));
+    await page.waitForTimeout(300);
+    await recordPops(page);
+    // No stale pop when the switch is removed.
+    expect(await pops(page)).toHaveLength(0);
+
+    // The bubble reopens the preferences; saving them is the next consent choice.
+    await page.locator('.nowo-cookie-consent__preferences-bubble').click();
+    await expect(page.locator(BANNER)).toBeVisible();
+    await page.locator(BANNER).getByRole('button', { name: 'Save preferences' }).click();
+    await expect(page.locator(BANNER)).toBeHidden();
+    await expect.poll(() => pops(page)).toHaveLength(1);
   });
 
   for (const dark of [false, true]) {

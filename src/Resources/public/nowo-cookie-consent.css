@@ -1620,7 +1620,8 @@ html[data-theme='dark'] .nowo-cookie-consent.nowo-cookie-consent--dark-mode {
 /*
  * Motion (illustration.motion: subtle). Opt-in under prefers-reduced-motion: no-preference only: one pop when the
  * script marks the bubble frame is-revealed after the consent choice (at most 400ms, never on page load, no loop) and a
- * 2px lift on hover / keyboard focus (at most 200ms). Under reduced motion nothing moves.
+ * 2px lift on hover / keyboard focus (at most 200ms). Under reduced motion nothing moves, and nothing moves under the
+ * runtime switch html[data-nowo-cc-motion='none'] (2.3.0, below) either.
  */
 @keyframes nowo-cc-illustration-pop {
   from {
@@ -1635,15 +1636,15 @@ html[data-theme='dark'] .nowo-cookie-consent.nowo-cookie-consent--dark-mode {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  html:not([data-motion='reduce']) .nowo-cookie-consent__illustration-frame--motion-subtle {
+  html:not([data-motion='reduce'], [data-nowo-cc-motion='none']) .nowo-cookie-consent__illustration-frame--motion-subtle {
     transition: translate 0.2s ease-out;
   }
 
-  html:not([data-motion='reduce']) .nowo-cookie-consent__preferences-bubble:is(:hover, :focus-visible) .nowo-cookie-consent__illustration-frame--motion-subtle {
+  html:not([data-motion='reduce'], [data-nowo-cc-motion='none']) .nowo-cookie-consent__preferences-bubble:is(:hover, :focus-visible) .nowo-cookie-consent__illustration-frame--motion-subtle {
     translate: 0 -2px;
   }
 
-  html:not([data-motion='reduce']) .nowo-cookie-consent__illustration-frame--motion-subtle.is-revealed {
+  html:not([data-motion='reduce'], [data-nowo-cc-motion='none']) .nowo-cookie-consent__illustration-frame--motion-subtle.is-revealed {
     animation: nowo-cc-illustration-pop 0.36s ease-out both;
   }
 }
@@ -1676,6 +1677,40 @@ html[data-theme='dark'] .nowo-cookie-consent.nowo-cookie-consent--dark-mode {
 
 [data-motion='reduce'] .nowo-cookie-consent__illustration-frame > [data-nowo-cc-illustration-part='ornament'] {
   display: none;
+}
+
+/*
+ * Runtime motion off (2.3.0, public API): a page or per-user setting turns the illustration motion off without a
+ * rebuild. Primary hook: html[data-nowo-cc-motion='none'] (pure CSS, every browser): no pop, no hover lift, and the
+ * ornament hidden (lazy, so not fetched). The motion rules above already skip it; this block is the same safety net as
+ * reduced motion. Reduced motion itself is unchanged.
+ */
+html[data-nowo-cc-motion='none'] .nowo-cookie-consent__illustration-frame {
+  animation: none;
+  transition: none;
+  translate: none;
+}
+
+html[data-nowo-cc-motion='none'] .nowo-cookie-consent__illustration-frame > [data-nowo-cc-illustration-part='ornament'] {
+  display: none;
+}
+
+/*
+ * Token form: the custom property --nowo-cc-motion set to none on :root (or any ancestor), read with a CSS style
+ * query where supported. Where style queries are not supported the token does nothing: use the attribute. !important
+ * because this block overrides the motion rules instead of being excluded by them (a browser without style queries
+ * must keep the 2.2 motion).
+ */
+@container style(--nowo-cc-motion: none) {
+  .nowo-cookie-consent__illustration-frame {
+    animation: none !important;
+    transition: none !important;
+    translate: none !important;
+  }
+
+  .nowo-cookie-consent__illustration-frame > [data-nowo-cc-illustration-part='ornament'] {
+    display: none !important;
+  }
 }
 
 /*

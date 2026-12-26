@@ -7,6 +7,10 @@
  * hidden while the modal is open (`--nowo-cc-bubble-display-while-open: none`) and shown again does not replay the
  * pop. Nothing is added on page load. With `motion: none` the frame has no `--motion-subtle` modifier and nothing is
  * touched.
+ *
+ * When the stylesheet gives the revealed frame no animation at all (reduced motion, `html[data-motion='reduce']`, or the
+ * 2.3.0 runtime switch `html[data-nowo-cc-motion='none']` / `--nowo-cc-motion: none`), no `animationend` will ever come:
+ * the frame settles at once, so turning motion back on later never plays a stale pop.
  */
 
 export const REVEALED_CLASS = 'is-revealed';
@@ -43,6 +47,11 @@ export function revealBubbleIllustration(root: ParentNode = document): number {
 
     frame.classList.remove(SETTLED_CLASS);
     frame.classList.add(REVEALED_CLASS);
+    if (getComputedStyle(frame).animationName === 'none') {
+      frame.classList.replace(REVEALED_CLASS, SETTLED_CLASS);
+      return;
+    }
+
     frame.addEventListener('animationend', settle);
     revealed += 1;
   });

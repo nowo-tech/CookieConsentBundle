@@ -6,6 +6,7 @@ namespace Nowo\CookieConsentBundle\EventSubscriber;
 
 use Closure;
 use Nowo\CookieConsentBundle\Controller\CookieConsentConfigSettingsAdminController;
+use Nowo\CookieConsentBundle\Controller\CookieConsentPrefixRedirectController;
 use Nowo\CookieConsentBundle\Controller\CookieDefinitionAdminController;
 use Nowo\CookieConsentBundle\Security\CookieConsentAccessCheckerInterface;
 use ReflectionFunction;
@@ -35,12 +36,17 @@ final readonly class CookieConsentAdminAccessSubscriber implements EventSubscrib
     private const ROUTE_PREFIXES = [
         'nowo_cookie_consent_cookie_definitions_',
         'nowo_cookie_consent_config_settings_',
+        'nowo_cookie_consent_prefix_redirect.',
     ];
 
-    /** The admin controllers (subclasses included). */
+    /**
+     * The admin controllers (subclasses included). 2.3.0: the redirects of the old admin paths
+     * (`web_ui.route_prefix`) pass the same check before they redirect, so they tell an anonymous visitor nothing.
+     */
     private const ADMIN_CONTROLLERS = [
         CookieDefinitionAdminController::class,
         CookieConsentConfigSettingsAdminController::class,
+        CookieConsentPrefixRedirectController::class,
     ];
 
     /**
