@@ -2,6 +2,7 @@
 
 ## Table of contents
 
+- [To 2.4.0](#to-240)
 - [To 2.3.0](#to-230)
 - [To 2.2.1](#to-221)
 - [To 2.2.0](#to-220)
@@ -167,6 +168,50 @@
   - [Breaking changes](#breaking-changes-19)
 - [Future versions](#future-versions)
 - [Getting help](#getting-help)
+
+## To 2.4.0
+
+No configuration or code change is required: the process cache is **off by default** (`process_cache.enabled: false`)
+and `schema_ready_cache_ttl` keeps its default (`60`). Identical to 2.3.0 until you opt in. No schema change.
+
+- **Turning the process cache on (optional).** Define a pool shared by every process and server and point
+  `process_cache.pool` at it:
+
+  ```yaml
+  framework:
+      cache:
+          pools:
+              cache.cookie_consent: { adapter: cache.app, default_lifetime: 86400 }
+  nowo_cookie_consent:
+      process_cache: { enabled: true, pool: cache.cookie_consent, max_age: 300 }
+      schema_ready_cache_ttl: -1   # optional: probe the schema once per process
+  ```
+
+  The build fails when the pool is not a service. Do not use APCu, `array` or a local filesystem pool when the
+  application runs on several servers (a change made on one server is seen by the others only after `max_age`). See
+  [CONFIGURATION — Process cache of the profiles](CONFIGURATION.md#process-cache-of-the-profiles).
+- **Unmanaged copies (only with the process cache on).** `CookieConsentConfigRepository::findDefaultEnabled()`,
+  `findAllEnabled()` and `findAllEnabledNonDefault()`, and the profile of the request attribute
+  `nowo_cookie_consent_config` (`ResolvedCookieConsentConfig::getConfig()` / `getTranslation()`), return copies that no
+  entity manager holds. Host code that passed such a profile to `persist()` / `flush()`, or relied on its lazy
+  `getCookieDefinitions()` (empty on a copy), must load the managed entity first: use `find($id)` before persisting,
+  e.g. `$managed = $repository->find($config->getId()); $managed->setName(...); $repository->saveSettings($managed, $em);`.
+  Mutating a copy never reaches the database or another request. The read port (`CookieConsentConfigReaderInterface`,
+  view objects) is unaffected. For the cookie definitions of a profile, use
+  `CookieDefinitionRepository::findByConfigIdOrdered($id)` / `existsByConfigId($id)` (new): they bind the id, never the
+  entity.
+- **Raw writes.** Run `bin/console nowo:cookie-consent:cache:invalidate` after `doctrine:migrations:migrate`, raw SQL on
+  the profile tables, or a database restore the bundle does not see (SiteBackup's panel / `nowo:site-backup:restore`
+  restores are seen through its `RestoreCompletedEvent` / `RestoreFailedEvent`; chain restores, `nowo:site-backup:db-import` and the setup
+  wizard's SQL steps are not). Without it they are seen after `process_cache.max_age`. Host code can call
+  `CookieConsentCacheInvalidatorInterface::invalidate()`.
+- **`schema_ready_cache_ttl: -1` (optional).** The validation minimum moves from `0` to `-1`. `-1` memoizes a positive
+  probe for the life of the process; a missing table found while resolving the profile forgets the memo.
+- **New optional constructor arguments** (all default to `null`, so existing subclasses and direct `new` calls keep
+  working): `CookieConsentConfigRepository` (`$processCache`, `$hydrator`, `$invalidator`),
+  `CookieConsentConfigTranslationRepository` (`$processCache`), `CookieDefinitionRepository` (`$invalidator`),
+  `CookieConsentConfigRuntimeCacheListener` (`$invalidator`), `CookieConsentConfigTranslationSubscriber`
+  (`$schemaReady`), `CookieConsentProvisioner` (`$invalidator`).
 
 ## To 2.3.0
 

@@ -46,6 +46,10 @@ services:
       - '../../Illustration/CookieConsentIllustration.php'
       - '../../Illustration/CookieConsentIllustrationContext.php'
       - '../../Illustration/CrossOriginIllustrationException.php'
+      # 2.4.0: the process cache, its command and the optional SiteBackup listener are registered by the extension.
+      - '../../Cache/'
+      - '../../Command/'
+      - '../../EventListener/SiteBackupRestoreCacheListener.php'
 
   Nowo\CookieConsentBundle\Clock\SystemClock: ~
 

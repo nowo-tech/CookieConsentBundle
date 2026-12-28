@@ -9,6 +9,9 @@ use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
 use LogicException;
+use Nowo\CookieConsentBundle\Cache\ProfileHydrator;
+use Nowo\CookieConsentBundle\Cache\ProfilesInvalidator;
+use Nowo\CookieConsentBundle\Cache\ProfilesProcessCache;
 use Nowo\CookieConsentBundle\Concurrency\RowVersionGuard;
 use Nowo\CookieConsentBundle\Concurrency\StaleVersionException;
 use Nowo\CookieConsentBundle\Doctrine\BundleManagerGuard;
@@ -18,11 +21,19 @@ use Nowo\TransactionDoctrine\DoctrineTransactionRunner;
 use SortDirection;
 use Symfony\Contracts\Service\ResetInterface;
 
+use function array_filter;
+use function array_values;
+
 /**
  * Doctrine repository for {@see CookieConsentConfig} entities.
  *
  * Enabled-profile lookups are memoized for the service lifetime (typically one request)
  * so repeated consent resolution does not re-query Doctrine.
+ *
+ * 2.4.0, with `process_cache.enabled`: {@see self::findDefaultEnabled()}, {@see self::findAllEnabled()} and
+ * {@see self::findAllEnabledNonDefault()} serve fresh, UNMANAGED copies hydrated once per unit of work from the process
+ * snapshot ({@see ProfilesProcessCache}, {@see ProfileHydrator}), with the same order and choice as the ORM queries.
+ * Edit paths (`find($id)`, forms, {@see self::saveSettings()}, locking reads) keep using the ORM.
  *
  * @extends ServiceEntityRepository<CookieConsentConfig>
  */
@@ -38,14 +49,25 @@ class CookieConsentConfigRepository extends ServiceEntityRepository implements R
     /** @var list<CookieConsentConfig>|null */
     private ?array $allEnabledNonDefault = null;
 
+    /** @var list<CookieConsentConfig>|null 2.4.0: this unit's unmanaged copies of the snapshot (priority DESC, id ASC) */
+    private ?array $snapshotProfiles = null;
+
     /**
      * Creates a new consent configuration repository.
      *
      * @param ManagerRegistry $registry The Doctrine manager registry
      * @param object|null $hostFlushReporter @deprecated since 2.0, ignored (the 1.35 host-flush probe of the removed host mode); removed in 3.0
+     * @param ProfilesProcessCache|null $processCache 2.4.0: the process snapshot (null: `process_cache` disabled, the ORM path)
+     * @param ProfileHydrator|null $hydrator 2.4.0: builds this unit's unmanaged copies of the snapshot
+     * @param ProfilesInvalidator|null $invalidator 2.4.0: DEL #2 after {@see self::saveSettings()}'s runner returns
      */
-    public function __construct(ManagerRegistry $registry, ?object $hostFlushReporter = null)
-    {
+    public function __construct(
+        ManagerRegistry $registry,
+        ?object $hostFlushReporter = null,
+        private readonly ?ProfilesProcessCache $processCache = null,
+        private readonly ?ProfileHydrator $hydrator = null,
+        private readonly ?ProfilesInvalidator $invalidator = null,
+    ) {
         unset($hostFlushReporter);
         parent::__construct($registry, CookieConsentConfig::class);
     }
@@ -69,6 +91,7 @@ class CookieConsentConfigRepository extends ServiceEntityRepository implements R
         $this->defaultEnabled       = null;
         $this->allEnabled           = null;
         $this->allEnabledNonDefault = null;
+        $this->snapshotProfiles     = null;
     }
 
     /**
@@ -112,6 +135,9 @@ class CookieConsentConfigRepository extends ServiceEntityRepository implements R
                 $this->clearOtherDefaults($config);
             }
         });
+        // 2.4.0: after the outermost commit (or owed to the end of the unit inside a host transaction); covers the
+        // clearOtherDefaults() UPDATE, which bypasses the Doctrine listeners.
+        $this->invalidator?->writeReturned($entityManager->getConnection());
         $this->clearRuntimeCache();
     }
 
@@ -164,6 +190,21 @@ class CookieConsentConfigRepository extends ServiceEntityRepository implements R
             return $this->defaultEnabled;
         }
 
+        $profiles = $this->snapshotProfiles();
+        if ($profiles !== null) {
+            // The lowest id among the defaults (ZAH-4), as the ORM query below.
+            $default = null;
+            foreach ($profiles as $profile) {
+                if ($profile->isDefault() && (!$default instanceof CookieConsentConfig || $profile->getId() < $default->getId())) {
+                    $default = $profile;
+                }
+            }
+            $this->defaultEnabled       = $default;
+            $this->defaultEnabledLoaded = true;
+
+            return $default;
+        }
+
         $this->defaultEnabled = $this->createQueryBuilder('config')
             ->andWhere('config.enabled = :enabled')
             ->andWhere('config.default = :default')
@@ -191,6 +232,11 @@ class CookieConsentConfigRepository extends ServiceEntityRepository implements R
             return $this->allEnabled;
         }
 
+        $profiles = $this->snapshotProfiles();
+        if ($profiles !== null) {
+            return $this->allEnabled = $profiles;
+        }
+
         /** @var list<CookieConsentConfig> $configs */
         $configs = $this->createQueryBuilder('config')
             ->andWhere('config.enabled = :enabled')
@@ -214,6 +260,11 @@ class CookieConsentConfigRepository extends ServiceEntityRepository implements R
             return $this->allEnabledNonDefault;
         }
 
+        $profiles = $this->snapshotProfiles();
+        if ($profiles !== null) {
+            return $this->allEnabledNonDefault = array_values(array_filter($profiles, static fn (CookieConsentConfig $profile): bool => !$profile->isDefault()));
+        }
+
         /** @var list<CookieConsentConfig> $configs */
         $configs = $this->createQueryBuilder('config')
             ->andWhere('config.enabled = :enabled')
@@ -226,5 +277,32 @@ class CookieConsentConfigRepository extends ServiceEntityRepository implements R
             ->getResult();
 
         return $this->allEnabledNonDefault = $configs;
+    }
+
+    /**
+     * Whether the read methods serve unmanaged copies of the process snapshot (2.4.0, `process_cache.enabled`).
+     */
+    public function servesProcessSnapshot(): bool
+    {
+        return $this->processCache instanceof ProfilesProcessCache && $this->hydrator instanceof ProfileHydrator;
+    }
+
+    /**
+     * This unit's unmanaged copies of the snapshot (hydrated once per unit), or null without the process cache.
+     *
+     * @return list<CookieConsentConfig>|null
+     */
+    private function snapshotProfiles(): ?array
+    {
+        if (!$this->processCache instanceof ProfilesProcessCache || !$this->hydrator instanceof ProfileHydrator) {
+            return null;
+        }
+
+        if ($this->snapshotProfiles === null) {
+            $entityManager          = $this->getEntityManager();
+            $this->snapshotProfiles = $this->hydrator->hydrate($this->processCache->snapshotForUnit($entityManager), $entityManager);
+        }
+
+        return $this->snapshotProfiles;
     }
 }

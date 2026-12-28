@@ -110,6 +110,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Target: 2.4.0 (minor, opt-in, no breaking change).
+
+### Added
+
+- **Process cache of the consent profiles** (`process_cache`, opt-in, off by default: identical to 2.3.0). One snapshot
+  of the enabled profiles and their translations per process (plain column arrays, `ProfilesSnapshot`, loaded with 2
+  DBAL queries), kept behind a generation token in a PSR-6 pool shared by every process and server
+  (`ProfilesGeneration`: a random 128-bit hex token under
+  `nowo_cookie_consent.profiles.gen.v1.<xxh128(dbname|host|port + profile table)>`; the token lives only in the pool).
+  A main request costs one cache GET and **0 SQL** on the profile tables instead of 3 queries. The holder
+  (`ProfilesProcessCache`) creates and saves a missing token before loading any row, never keeps a snapshot loaded inside
+  a transaction, larger than `max_bytes` or loaded while the pool fails (those load for one request only, the 2.3 cost),
+  and reloads after `max_age`. Options: `enabled`, `pool` (default `cache.app`), `token_ttl` (86400), `max_age` (300),
+  `max_bytes` (524288). Build checks: the pool must be a service; a pool on APCu / array gets a "not shared" warning.
+- **Unmanaged copies** (`ProfileHydrator`): with the process cache on, the repository's read methods
+  (`findDefaultEnabled()`, `findAllEnabled()`, `findAllEnabledNonDefault()`, same order and choice as the ORM queries,
+  lowest id among several defaults) hydrate fresh copies per request (`ClassMetadata::newInstance()` + every mapped
+  field with its DBAL type; translations as an in-memory collection with the back-reference, cookie definitions empty);
+  `CookieConsentConfigTranslationRepository::findOneForConfigAndLocale()` answers a copy from memory. Edit paths keep
+  the ORM.
+- **Invalidation with two DELs** (`ProfilesInvalidator`): DEL #1 at once (Doctrine listener on the four consent
+  entities, inside the flush), DEL #2 after the outermost commit — when the runner of `saveSettings()` (its "only one
+  default" DQL UPDATE included), `CookieDefinitionRepository::saveEdit()` or the provisioner returns, else at the end of
+  the writer's unit of work (`kernel.terminate`, Messenger handled / failed, `console.terminate`, `kernel.reset`). A pool
+  failure is logged as critical and never fails the write. Public `CookieConsentCacheInvalidatorInterface::invalidate()`
+  and the command `nowo:cookie-consent:cache:invalidate` (no-op when the feature is off; exits 1 when the pool failed to delete the token, as `invalidate()` then returns
+  false) for raw SQL, migrations and
+  restores.
+- **SiteBackupBundle restores** — when nowo-tech/site-backup-bundle is installed and the process cache is on, its
+  `RestoreCompletedEvent` (panel restore, `nowo:site-backup:restore`) and `RestoreFailedEvent` (a failed restore may
+  have written part of the database) invalidate the cache (`SiteBackupRestoreCacheListener`, one listener per event
+  class that exists: no dependency).
+- **`schema_ready_cache_ttl: -1`** (`CookieConsentSchemaReadySubscriber::PROCESS_LIFETIME`): a positive schema probe is
+  memoized for the life of the process (the minimum moves from 0 to -1; default unchanged, 60). A
+  `TableNotFoundException` while resolving the profile forgets the memo, so a dropped or restored schema is probed again
+  on the next request.
+- `CookieDefinitionRepository::findByConfigIdOrdered()` / `existsByConfigId()`: the cookie inventory queries the
+  definitions of the active profile by its id (works for an unmanaged copy).
+
+### Changed
+
+- FrankenPHP worker audit: `ProfilesProcessCache` is a versioned cross-request process holder, deliberately not reset
+  at unit-of-work boundaries nor at `kernel.reset` (REQ-RUNTIME-002 exception, owner OK 2026-12-28).
+- CI "Real databases" job also runs the process-cache tests (snapshot query, hydration of every mapped column,
+  repository parity) on MySQL 8.4, MariaDB 11.4 and PostgreSQL 16.
+
 ## [2.3.0] - 2026-12-26
 
 Target: 2.3.0 (minor, no breaking change).

@@ -8,6 +8,9 @@ use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Event\PostPersistEventArgs;
 use Doctrine\ORM\Event\PostRemoveEventArgs;
 use Doctrine\ORM\Event\PostUpdateEventArgs;
+use Nowo\CookieConsentBundle\Cache\ProfilesGeneration;
+use Nowo\CookieConsentBundle\Cache\ProfilesInvalidator;
+use Nowo\CookieConsentBundle\Cache\ProfilesProcessCache;
 use Nowo\CookieConsentBundle\Config\CookieConsentConfigResolver;
 use Nowo\CookieConsentBundle\Config\CookieConsentConfigSelector;
 use Nowo\CookieConsentBundle\Config\CookieConsentRoutePatternMatcher;
@@ -20,6 +23,8 @@ use Nowo\CookieConsentBundle\EventListener\CookieConsentConfigRuntimeCacheListen
 use Nowo\CookieConsentBundle\Repository\CookieConsentConfigRepository;
 use Nowo\CookieConsentBundle\Repository\CookieConsentConfigTranslationRepository;
 use Nowo\CookieConsentBundle\Repository\CookieDefinitionRepository;
+use Nowo\CookieConsentBundle\Tests\Support\Cache\SpyPool;
+use Nowo\CookieConsentBundle\Tests\Support\PersonalData\ConsentLogDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use stdClass;
@@ -49,6 +54,27 @@ final class CookieConsentConfigRuntimeCacheListenerTest extends TestCase
         $resolver->resolve('en', 'home');
         $listener->invalidateWhenConfigChanged($config);
         $resolver->resolve('en', 'home');
+    }
+
+    /**
+     * 2.4.0: a consent entity change is DEL #1 of the profiles' process cache (DEL #2 is owed to the end of the unit).
+     */
+    public function testAConsentEntityChangeInvalidatesTheProcessCache(): void
+    {
+        $pool        = new SpyPool();
+        $registry    = ConsentLogDatabase::create();
+        $generation  = new ProfilesGeneration($pool, $registry);
+        $invalidator = new ProfilesInvalidator($generation, new ProfilesProcessCache($generation));
+        $resolver    = new CookieConsentConfigResolver(null, null, true);
+        $listener    = new CookieConsentConfigRuntimeCacheListener($this->createStub(CookieConsentConfigRepository::class), $resolver, null, $invalidator);
+
+        $listener->invalidateWhenConfigChanged(new stdClass());
+        self::assertSame(0, $pool->deletes());
+
+        $listener->invalidateWhenConfigChanged(new CookieConsentConfig());
+        self::assertSame(1, $pool->deletes());
+        self::assertTrue($invalidator->isPending());
+        $registry->close();
     }
 
     public function testInvalidateWhenConfigChangedIgnoresOtherEntities(): void

@@ -8,6 +8,7 @@ use Closure;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
+use Nowo\CookieConsentBundle\Cache\ProfilesInvalidator;
 use Nowo\CookieConsentBundle\Concurrency\RowVersionGuard;
 use Nowo\CookieConsentBundle\Entity\CookieConsentConfig;
 use Nowo\CookieConsentBundle\Entity\CookieConsentConfigTranslation;
@@ -43,10 +44,12 @@ final readonly class CookieConsentProvisioner implements CookieConsentProvisione
     /**
      * @param EntityManagerInterface $entityManager The bundle's own provisioning manager (never the application's: it is flushed, cleared and reset here)
      * @param LoggerInterface|null $logger Passed to the transaction runner (structured context only)
+     * @param ProfilesInvalidator|null $invalidator 2.4.0: DEL #2 of the profiles' process cache after the runner returns
      */
     public function __construct(
         private EntityManagerInterface $entityManager,
         private ?LoggerInterface $logger = null,
+        private ?ProfilesInvalidator $invalidator = null,
     ) {
     }
 
@@ -117,6 +120,10 @@ final readonly class CookieConsentProvisioner implements CookieConsentProvisione
         } finally {
             ProvisioningLock::release($connection, $lock);
         }
+
+        // 2.4.0: after the outermost commit (or owed to the end of the unit inside a host transaction); covers the
+        // clearOtherDefaults() UPDATE, which bypasses the Doctrine listeners.
+        $this->invalidator?->writeReturned($connection);
 
         return $result();
     }
