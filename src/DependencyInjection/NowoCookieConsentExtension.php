@@ -6,6 +6,12 @@ namespace Nowo\CookieConsentBundle\DependencyInjection;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
+use Nowo\CookieConsentBundle\Cache\CookieConsentCacheInvalidatorInterface;
+use Nowo\CookieConsentBundle\Cache\ProfileHydrator;
+use Nowo\CookieConsentBundle\Cache\ProfilesGeneration;
+use Nowo\CookieConsentBundle\Cache\ProfilesInvalidator;
+use Nowo\CookieConsentBundle\Cache\ProfilesProcessCache;
+use Nowo\CookieConsentBundle\Command\CookieConsentCacheInvalidateCommand;
 use Nowo\CookieConsentBundle\Config\CookieConsentConfigResolver;
 use Nowo\CookieConsentBundle\Config\CookieInventoryNormalizer;
 use Nowo\CookieConsentBundle\Config\CookieInventoryProvider;
@@ -19,6 +25,7 @@ use Nowo\CookieConsentBundle\Doctrine\ConsentLogCollationListener;
 use Nowo\CookieConsentBundle\Doctrine\CookieConsentManagerRegistry;
 use Nowo\CookieConsentBundle\Entity\CookieConsentConfig;
 use Nowo\CookieConsentBundle\EventListener\CookieConsentConflictListener;
+use Nowo\CookieConsentBundle\EventListener\SiteBackupRestoreCacheListener;
 use Nowo\CookieConsentBundle\EventSubscriber\CookieConsentConfigTranslationSubscriber;
 use Nowo\CookieConsentBundle\EventSubscriber\CookieConsentPrivateManagerBoundarySubscriber;
 use Nowo\CookieConsentBundle\EventSubscriber\CookieConsentSchemaReadySubscriber;
@@ -50,8 +57,10 @@ use Nowo\TransactionDoctrine\WriteUnit\CommitLedger;
 use Nowo\TransactionDoctrine\WriteUnit\Dbal\CommitTrackingMiddleware;
 use Nowo\UiKitBundle\Theme\ThemeSlots;
 use Nowo\UserKitBundle\PersonalData\PersonalDataEraserInterface as UserKitPersonalDataEraserInterface;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\Asset\Package;
 use Symfony\Component\Config\FileLocator;
+use Symfony\Component\Console\Command\Command;
 use Symfony\Component\DependencyInjection\Argument\IteratorArgument;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -139,6 +148,12 @@ final class NowoCookieConsentExtension extends Extension implements PrependExten
      */
     public const PROVISIONER_SOURCE_MANAGER_PARAMETER = 'nowo_cookie_consent.provisioner.source_manager';
 
+    /** 2.4.0: container parameter holding `process_cache.pool`, defined only when the process cache is on (checked by CookieConsentProcessCachePass). */
+    public const PROCESS_CACHE_POOL_PARAMETER = 'nowo_cookie_consent.process_cache.pool_id';
+
+    /** 2.4.0: alias of the configured `process_cache.pool`. */
+    public const PROCESS_CACHE_POOL_SERVICE = 'nowo_cookie_consent.process_cache.pool';
+
     /** 1.34: the bundle's entity namespace (resolved to the private manager). */
     public const ENTITY_NAMESPACE = 'Nowo\\CookieConsentBundle\\Entity';
 
@@ -168,6 +183,7 @@ final class NowoCookieConsentExtension extends Extension implements PrependExten
         $container->setParameter('nowo_cookie_consent.use_logger', $config['use_logger']);
         $container->setParameter('nowo_cookie_consent.use_database_config', $config['use_database_config']);
         $container->setParameter('nowo_cookie_consent.schema_ready_cache_ttl', $config['schema_ready_cache_ttl']);
+        $container->setParameter('nowo_cookie_consent.process_cache.enabled', $config['process_cache']['enabled']);
         $container->setParameter('nowo_cookie_consent.use_cookie_inventory', $config['use_cookie_inventory']);
         $container->setParameter(
             'nowo_cookie_consent.cookie_inventory',
@@ -250,6 +266,9 @@ final class NowoCookieConsentExtension extends Extension implements PrependExten
         }
 
         $this->registerAccessChecker($container, $security);
+        if ($this->hasDoctrineBundle($container)) {
+            $this->registerProcessCache($container, $config['process_cache']);
+        }
         $this->wireEntityManager($container, $entityManagerName);
         // 2.0 (REQ-ARCH-001 rule 6): the private entity manager is the only mode on the application's default manager,
         // with DoctrineBundle (a host without it has no bundle tables). A dedicated doctrine.entity_manager (the DDD
@@ -393,8 +412,61 @@ final class NowoCookieConsentExtension extends Extension implements PrependExten
             ->setArguments([
                 new Reference(self::PROVISIONER_ENTITY_MANAGER_SERVICE),
                 new Reference('logger', ContainerInterface::NULL_ON_INVALID_REFERENCE),
+                new Reference(ProfilesInvalidator::class, ContainerInterface::NULL_ON_INVALID_REFERENCE),
             ]);
         $container->setAlias(CookieConsentProvisionerInterface::class, CookieConsentProvisioner::class);
+    }
+
+    /**
+     * 2.4.0 (opt-in, `process_cache.enabled`): the versioned process snapshot of the enabled consent profiles. The
+     * invalidator, its public interface and the command are always registered (no-ops when the feature is off); the
+     * generation, the holder and the hydrator only when it is on. The holder is deliberately NOT tagged `kernel.reset`
+     * nor reset at unit-of-work boundaries (REQ-RUNTIME-002 exception, owner OK 2026-12-28); the invalidator (unit state)
+     * is reset at the end of every unit and at `kernel.reset`.
+     *
+     * @param array{enabled: bool, pool: string, token_ttl: int, max_age: int, max_bytes: int} $processCache
+     */
+    private function registerProcessCache(ContainerBuilder $container, array $processCache): void
+    {
+        $enabled  = $processCache['enabled'];
+        $logger   = new Reference('logger', ContainerInterface::NULL_ON_INVALID_REFERENCE);
+        $internal = static fn (Definition $definition): Definition => $definition->setAutowired(false)->setAutoconfigured(false);
+
+        $invalidator = $internal(new Definition(ProfilesInvalidator::class));
+        $container->setDefinition(ProfilesInvalidator::class, $invalidator);
+        $container->setAlias(CookieConsentCacheInvalidatorInterface::class, ProfilesInvalidator::class)->setPublic(true);
+
+        if ($enabled) {
+            $container->setParameter(self::PROCESS_CACHE_POOL_PARAMETER, $processCache['pool']);
+            $container->setAlias(self::PROCESS_CACHE_POOL_SERVICE, $processCache['pool']);
+            $container->setDefinition(ProfilesGeneration::class, $internal(new Definition(ProfilesGeneration::class))
+                ->setArgument('$pool', new Reference(self::PROCESS_CACHE_POOL_SERVICE))
+                ->setArgument('$registry', new Reference('doctrine'))
+                ->setArgument('$tokenTtl', $processCache['token_ttl']));
+            $container->setDefinition(ProfilesProcessCache::class, $internal(new Definition(ProfilesProcessCache::class, [
+                new Reference(ProfilesGeneration::class),
+                $processCache['max_age'],
+                $processCache['max_bytes'],
+                new Reference(ClockInterface::class),
+                $logger,
+            ])));
+            $container->setDefinition(ProfileHydrator::class, $internal(new Definition(ProfileHydrator::class)));
+            $invalidator->setArguments([new Reference(ProfilesGeneration::class), new Reference(ProfilesProcessCache::class), $logger])
+                ->addTag('kernel.event_subscriber')
+                ->addTag('kernel.reset', ['method' => 'reset']);
+
+            if (class_exists(SiteBackupRestoreCacheListener::RESTORE_COMPLETED_EVENT)) {
+                $container->setDefinition(SiteBackupRestoreCacheListener::class, $internal(new Definition(SiteBackupRestoreCacheListener::class, [new Reference(ProfilesInvalidator::class)]))
+                    ->addTag('kernel.event_listener', ['event' => SiteBackupRestoreCacheListener::RESTORE_COMPLETED_EVENT, 'method' => 'onRestoreCompleted']));
+            }
+        }
+
+        if (class_exists(Command::class)) {
+            $container->setDefinition(CookieConsentCacheInvalidateCommand::class, $internal(new Definition(CookieConsentCacheInvalidateCommand::class, [
+                new Reference(CookieConsentCacheInvalidatorInterface::class),
+                $enabled,
+            ]))->addTag('console.command', ['command' => CookieConsentCacheInvalidateCommand::NAME]));
+        }
     }
 
     /**
@@ -430,6 +502,8 @@ final class NowoCookieConsentExtension extends Extension implements PrependExten
             CookieConsentConfigTranslationRepository::class,
             CookieDefinitionRepository::class,
             CookieDefinitionTranslationRepository::class,
+            // 2.4.0: the generation token's key is derived from the bundle manager's connection.
+            ProfilesGeneration::class,
         ] as $repository) {
             if ($container->hasDefinition($repository)) {
                 $container->getDefinition($repository)->setArgument('$registry', $registry);
@@ -524,6 +598,8 @@ final class NowoCookieConsentExtension extends Extension implements PrependExten
             CookieConsentConfigTranslationRepository::class,
             CookieDefinitionRepository::class,
             CookieDefinitionTranslationRepository::class,
+            // 2.4.0: the generation token's key is derived from the bundle manager's connection.
+            ProfilesGeneration::class,
         ] as $repository) {
             if ($container->hasDefinition($repository)) {
                 $container->getDefinition($repository)->setArgument('$registry', $registry);
@@ -578,6 +654,8 @@ final class NowoCookieConsentExtension extends Extension implements PrependExten
             CookieConsentConfigTranslationRepository::class,
             CookieDefinitionRepository::class,
             CookieDefinitionTranslationRepository::class,
+            // 2.4.0: the generation token's key is derived from the bundle manager's connection.
+            ProfilesGeneration::class,
         ] as $repository) {
             if ($container->hasDefinition($repository)) {
                 $container->getDefinition($repository)->setArgument('$registry', $registry);

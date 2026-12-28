@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Nowo\CookieConsentBundle\EventSubscriber;
 
 use Doctrine\DBAL\Exception as DBALException;
+use Doctrine\DBAL\Exception\TableNotFoundException;
 use Doctrine\ORM\Exception\ORMException;
 use Nowo\CookieConsentBundle\Config\CookieConsentConfigResolver;
 use Nowo\CookieConsentBundle\Config\ResolvedCookieConsentConfig;
@@ -31,10 +32,12 @@ final class CookieConsentConfigTranslationSubscriber implements EventSubscriberI
      * Creates a new config translation subscriber.
      *
      * @param CookieConsentConfigResolver $configResolver Resolves database-backed config
+     * @param CookieConsentSchemaReadySubscriber|null $schemaReady 2.4.0: its memo is forgotten when a table is missing
      */
     public function __construct(
         private readonly CookieConsentConfigResolver $configResolver,
         private readonly ?LoggerInterface $logger = null,
+        private readonly ?CookieConsentSchemaReadySubscriber $schemaReady = null,
     ) {
     }
 
@@ -82,6 +85,10 @@ final class CookieConsentConfigTranslationSubscriber implements EventSubscriberI
 
             $request->attributes->set('nowo_cookie_consent_config', $resolved);
         } catch (DBALException|ORMException $exception) {
+            if ($exception instanceof TableNotFoundException) {
+                // 2.4.0: a dropped or restored schema is probed again on the next request (schema_ready_cache_ttl: -1).
+                $this->schemaReady?->clearSchemaReadyMemo();
+            }
             $this->logger?->debug(
                 'Skipping cookie consent config resolution during cold start.',
                 ['exception' => $exception],

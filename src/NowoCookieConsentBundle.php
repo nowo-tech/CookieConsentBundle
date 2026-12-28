@@ -9,6 +9,7 @@ use Nowo\CookieConsentBundle\DependencyInjection\Compiler\ConsentCookieWriterPas
 use Nowo\CookieConsentBundle\DependencyInjection\Compiler\CookieConsentCommitTrackingPass;
 use Nowo\CookieConsentBundle\DependencyInjection\Compiler\CookieConsentEntityManagerPass;
 use Nowo\CookieConsentBundle\DependencyInjection\Compiler\CookieConsentPrivateEntityManagerPass;
+use Nowo\CookieConsentBundle\DependencyInjection\Compiler\CookieConsentProcessCachePass;
 use Nowo\CookieConsentBundle\DependencyInjection\Compiler\CookieConsentProvisionerPass;
 use Nowo\CookieConsentBundle\DependencyInjection\Compiler\CookieConsentRemovedPortsPass;
 use Nowo\CookieConsentBundle\DependencyInjection\Compiler\CookieConsentSecurityPass;
@@ -58,6 +59,9 @@ class NowoCookieConsentBundle extends Bundle
         // 1.34 / 2.0: the private manager (the only mode on the default manager), its source and its DBAL middleware,
         // before DoctrineBundle's MiddlewaresPass (priority 0).
         $container->addCompilerPass(new CookieConsentPrivateEntityManagerPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, 5);
+
+        // 2.4.0: process_cache.pool must exist; a pool on APCu / array gets a "not shared" warning.
+        $container->addCompilerPass(new CookieConsentProcessCachePass());
 
         // 1.36: the provisioning port's manager is created on doctrine.entity_manager, else the default manager.
         $container->addCompilerPass(new CookieConsentProvisionerPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION);

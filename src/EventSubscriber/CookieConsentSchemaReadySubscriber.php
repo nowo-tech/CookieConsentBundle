@@ -15,6 +15,8 @@ use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Contracts\Service\ResetInterface;
 use Throwable;
 
+use const PHP_INT_MAX;
+
 /**
  * Marks consent as not schema-ready when the CookieConsent config table is missing.
  *
@@ -25,17 +27,22 @@ use Throwable;
  * seconds. The memo deliberately survives between requests (this service does not implement
  * {@see ResetInterface}), so in FrankenPHP / RoadRunner worker mode
  * anonymous public pages do no {@code information_schema} probe after warm-up. A missing table
- * is never memoized: the probe keeps running until migrations create it.
+ * is never memoized: the probe keeps running until migrations create it. With {@see self::PROCESS_LIFETIME} (-1, 2.4.0)
+ * a positive probe is kept for the life of the process; {@see self::clearSchemaReadyMemo()} forgets it (called when
+ * resolving the profile hits a missing table: a dropped or restored schema is probed again on the next request).
  */
 final class CookieConsentSchemaReadySubscriber implements EventSubscriberInterface
 {
     public const DEFAULT_SCHEMA_READY_CACHE_TTL = 60;
 
+    /** 2.4.0: `schema_ready_cache_ttl: -1` memoizes a positive probe for the life of the process (a missing table never). */
+    public const PROCESS_LIFETIME = -1;
+
     /** Unix timestamp until which the last positive probe is trusted; null = probe on next request. */
     private ?int $readyUntil = null;
 
     /**
-     * @param int $schemaReadyCacheTtl Seconds a positive probe is reused within one worker; 0 disables the memo
+     * @param int $schemaReadyCacheTtl Seconds a positive probe is reused within one worker; 0 disables the memo; -1 = the life of the process
      * @param string $tablePrefix doctrine.table_prefix, prepended to the probed table like {@see TablePrefixListener}
      */
     public function __construct(
@@ -104,7 +111,11 @@ final class CookieConsentSchemaReadySubscriber implements EventSubscriberInterfa
         }
 
         // @igor-ignore - Intentional cross-request memo of a positive schema probe (bounded by TTL).
-        $this->readyUntil = $this->schemaReadyCacheTtl > 0 ? $now + $this->schemaReadyCacheTtl : null;
+        $this->readyUntil = match (true) {
+            $this->schemaReadyCacheTtl === self::PROCESS_LIFETIME => PHP_INT_MAX,
+            $this->schemaReadyCacheTtl > 0                        => $now + $this->schemaReadyCacheTtl,
+            default                                               => null,
+        };
 
         return true;
     }

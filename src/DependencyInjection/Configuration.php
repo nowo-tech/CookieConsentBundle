@@ -10,6 +10,7 @@ use InvalidArgumentException;
 use Nowo\CookieConsentBundle\Config\PreferencesBubbleIconSanitizer;
 use Nowo\CookieConsentBundle\Enum\CategoryEnum;
 use Nowo\CookieConsentBundle\Enum\DisabledRoutesEnum;
+use Nowo\CookieConsentBundle\EventSubscriber\CookieConsentSchemaReadySubscriber;
 use Nowo\CookieConsentBundle\Illustration\CookieConsentIllustration;
 use Nowo\CookieConsentBundle\Illustration\CookieConsentIllustrationResolver;
 use Nowo\CookieConsentBundle\Routing\CookieConsentRouteLoader;
@@ -95,6 +96,7 @@ final class Configuration implements ConfigurationInterface
         $this->addDoctrineToUseCookieInventorySections($rootNode);
         $this->addCookieInventoryToRouteTargetingModeSections($rootNode);
         $this->addTargetRoutesToPreferenceSectionsSections($rootNode);
+        $this->addProcessCacheSection($rootNode);
         $this->addIllustrationSection($rootNode);
         $this->addWebUiSection($rootNode);
         $this->addSecurityToConflictResponseSections($rootNode);
@@ -152,8 +154,8 @@ final class Configuration implements ConfigurationInterface
                 ->end()
                 ->integerNode('schema_ready_cache_ttl')
                     ->defaultValue(60)
-                    ->min(0)
-                    ->info('Seconds a positive "consent config table exists" probe is memoized per worker process (FrankenPHP/RoadRunner). 0 probes on every main request.')
+                    ->min(CookieConsentSchemaReadySubscriber::PROCESS_LIFETIME)
+                    ->info('Seconds a positive "consent config table exists" probe is memoized per worker process (FrankenPHP/RoadRunner). 0 probes on every main request; -1 (2.4.0) memoizes it for the life of the process (a missing table is never memoized, and a TableNotFoundException while resolving the profile forgets the memo).')
                 ->end()
                 ->booleanNode('use_cookie_inventory')
                     ->defaultFalse()
@@ -337,6 +339,46 @@ final class Configuration implements ConfigurationInterface
                             ->arrayNode('categories')
                                 ->scalarPrototype()->end()
                             ->end()
+                        ->end()
+                    ->end()
+                ->end()
+            ->end();
+    }
+
+    /**
+     * Adds the `process_cache` settings (2.4.0): the versioned process snapshot of the enabled consent profiles.
+     */
+    private function addProcessCacheSection(ArrayNodeDefinition $rootNode): void
+    {
+        $rootNode
+            ->children()
+                ->arrayNode('process_cache')
+                    ->info('2.4.0 (opt-in): keeps one snapshot of the enabled consent profiles per process, behind a generation token in a PSR-6 pool SHARED by every process and server, so a request reads them with one cache GET and no SQL. A write deletes the token (other processes reload on their next request). Needs a shared pool (Redis, Memcached, a database pool): APCu, array or a local filesystem pool across several servers would serve stale profiles until max_age.')
+                    ->addDefaultsIfNotSet()
+                    ->children()
+                        ->booleanNode('enabled')
+                            ->defaultFalse()
+                            ->info('Off by default: the profiles are queried on every request, as in 2.3.')
+                        ->end()
+                        ->scalarNode('pool')
+                            ->defaultValue('cache.app')
+                            ->cannotBeEmpty()
+                            ->info('Service id of a PSR-6 pool shared by every process and server (e.g. framework.cache.pools.cache.cookie_consent: {adapter: cache.app}).')
+                        ->end()
+                        ->integerNode('token_ttl')
+                            ->defaultValue(86400)
+                            ->min(0)
+                            ->info('Seconds on the token item (Redis volatile-lru needs a TTL; 0 = no expiry). An expired token costs one reload per process.')
+                        ->end()
+                        ->integerNode('max_age')
+                            ->defaultValue(300)
+                            ->min(0)
+                            ->info('Hard bound, in seconds, on a process snapshot (raw SQL, a restore or a lost invalidation are seen after it); 0 = no age bound.')
+                        ->end()
+                        ->integerNode('max_bytes')
+                            ->defaultValue(524288)
+                            ->min(1)
+                            ->info('A snapshot larger than this (serialized bytes) is not kept across requests (warning log): the 2.3 cost.')
                         ->end()
                     ->end()
                 ->end()

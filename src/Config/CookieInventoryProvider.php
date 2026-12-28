@@ -209,7 +209,9 @@ final class CookieInventoryProvider implements ResetInterface
         $key = $this->configCacheKey($config);
 
         if (!isset($this->definitionsByConfigKey[$key])) {
-            $this->definitionsByConfigKey[$key]      = $this->definitionRepository?->findByConfigOrdered($config) ?? [];
+            // 2.4.0: by id (the profile may be an unmanaged copy of the process cache).
+            $id                                      = $config->getId();
+            $this->definitionsByConfigKey[$key]      = ($id !== null ? $this->definitionRepository?->findByConfigIdOrdered($id) : $this->definitionRepository?->findByConfigOrdered($config)) ?? [];
             $this->hasDatabaseDefinitionsCache[$key] = $this->definitionsByConfigKey[$key] !== [];
         }
 
@@ -228,7 +230,9 @@ final class CookieInventoryProvider implements ResetInterface
             return $this->hasDatabaseDefinitionsCache[$key] = $this->definitionsByConfigKey[$key] !== [];
         }
 
-        return $this->hasDatabaseDefinitionsCache[$key] = $this->definitionRepository?->existsByConfig($config) ?? false;
+        $id = $config->getId();
+
+        return $this->hasDatabaseDefinitionsCache[$key] = ($id !== null ? $this->definitionRepository?->existsByConfigId($id) : $this->definitionRepository?->existsByConfig($config)) ?? false;
     }
 
     /**

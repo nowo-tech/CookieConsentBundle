@@ -6,9 +6,11 @@ namespace Nowo\CookieConsentBundle\Repository;
 
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\ORM\Tools\Pagination\Paginator;
 use Doctrine\Persistence\ManagerRegistry;
 use LogicException;
+use Nowo\CookieConsentBundle\Cache\ProfilesInvalidator;
 use Nowo\CookieConsentBundle\Concurrency\RowVersionGuard;
 use Nowo\CookieConsentBundle\Concurrency\StaleVersionException;
 use Nowo\CookieConsentBundle\Doctrine\BundleManagerGuard;
@@ -32,8 +34,9 @@ class CookieDefinitionRepository extends ServiceEntityRepository
      *
      * @param ManagerRegistry $registry The Doctrine manager registry
      * @param object|null $hostFlushReporter @deprecated since 2.0, ignored (the 1.35 host-flush probe of the removed host mode); removed in 3.0
+     * @param ProfilesInvalidator|null $invalidator 2.4.0: DEL #2 of the profiles' process cache after {@see self::saveEdit()}'s runner returns
      */
-    public function __construct(ManagerRegistry $registry, ?object $hostFlushReporter = null)
+    public function __construct(ManagerRegistry $registry, ?object $hostFlushReporter = null, private readonly ?ProfilesInvalidator $invalidator = null)
     {
         unset($hostFlushReporter);
         parent::__construct($registry, CookieDefinition::class);
@@ -62,6 +65,7 @@ class CookieDefinitionRepository extends ServiceEntityRepository
             RowVersionGuard::advance($entityManager, $definition, $expectedVersion);
             $entityManager->flush();
         });
+        $this->invalidator?->writeReturned($entityManager->getConnection());
     }
 
     /**
@@ -74,6 +78,44 @@ class CookieDefinitionRepository extends ServiceEntityRepository
     public function findByConfigOrdered(CookieConsentConfig $config): array
     {
         return $this->findByConfigOrderedPaginated($config);
+    }
+
+    /**
+     * 2.4.0: the cookie definitions of a profile by its id, ordered for display, translations eager-loaded. Works for an
+     * unmanaged profile copy (the process cache): the query binds the id, never the entity.
+     *
+     * @return list<CookieDefinition>
+     */
+    public function findByConfigIdOrdered(int $configId): array
+    {
+        /** @var list<CookieDefinition> $definitions */
+        $definitions = $this->orderedByConfigId($configId)->getQuery()->getResult();
+
+        return $definitions;
+    }
+
+    /**
+     * 2.4.0: whether a profile, by its id, has at least one cookie definition (see {@see self::findByConfigIdOrdered()}).
+     */
+    public function existsByConfigId(int $configId): bool
+    {
+        return (int) $this->createQueryBuilder('d')
+            ->select('COUNT(d.id)')
+            ->andWhere('IDENTITY(d.config) = :configId')
+            ->setParameter('configId', $configId)
+            ->getQuery()
+            ->getSingleScalarResult() > 0;
+    }
+
+    private function orderedByConfigId(int $configId): QueryBuilder
+    {
+        return $this->createQueryBuilder('d')
+            ->leftJoin('d.translations', 't')
+            ->addSelect('t')
+            ->andWhere('IDENTITY(d.config) = :configId')
+            ->setParameter('configId', $configId)
+            ->orderBy('d.sortOrder', SortDirection::Ascending)
+            ->addOrderBy('d.name', SortDirection::Ascending);
     }
 
     /**

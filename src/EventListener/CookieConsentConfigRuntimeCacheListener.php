@@ -9,6 +9,7 @@ use Doctrine\ORM\Event\PostPersistEventArgs;
 use Doctrine\ORM\Event\PostRemoveEventArgs;
 use Doctrine\ORM\Event\PostUpdateEventArgs;
 use Doctrine\ORM\Events;
+use Nowo\CookieConsentBundle\Cache\ProfilesInvalidator;
 use Nowo\CookieConsentBundle\Config\CookieConsentConfigResolver;
 use Nowo\CookieConsentBundle\Config\CookieInventoryProvider;
 use Nowo\CookieConsentBundle\Entity\CookieConsentConfig;
@@ -19,6 +20,8 @@ use Nowo\CookieConsentBundle\Repository\CookieConsentConfigRepository;
 
 /**
  * Clears consent-profile runtime caches when database configuration changes.
+ *
+ * 2.4.0: also invalidates the profiles' process cache ({@see ProfilesInvalidator}: DEL #1 now, DEL #2 after the commit).
  */
 #[AsDoctrineListener(event: Events::postPersist)]
 #[AsDoctrineListener(event: Events::postUpdate)]
@@ -32,6 +35,7 @@ final class CookieConsentConfigRuntimeCacheListener
         private readonly CookieConsentConfigRepository $configRepository,
         private readonly CookieConsentConfigResolver $configResolver,
         private readonly ?CookieInventoryProvider $inventoryProvider = null,
+        private readonly ?ProfilesInvalidator $invalidator = null,
     ) {
     }
 
@@ -77,5 +81,7 @@ final class CookieConsentConfigRuntimeCacheListener
         // @igor-ignore - Not shared worker service state.
         $this->configResolver->clearRuntimeCache();
         $this->inventoryProvider?->clearRuntimeCache();
+        // 2.4.0: DEL #1 of the profiles' process cache (inside the flush's transaction); DEL #2 after the commit.
+        $this->invalidator?->invalidate();
     }
 }
