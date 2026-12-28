@@ -28,7 +28,7 @@ final class SpyPool implements CacheItemPoolInterface
 
     public function __construct(?ArrayAdapter $inner = null)
     {
-        $this->inner = $inner ?? new ArrayAdapter(storeSerialized: false);
+        $this->inner = $inner ?? new ArrayAdapter();
     }
 
     public function deletes(): int
