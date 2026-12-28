@@ -114,10 +114,18 @@ final class ProcessCacheConfigTest extends TestCase
         if (!class_exists(SiteBackupRestoreCacheListener::RESTORE_COMPLETED_EVENT)) {
             require_once dirname(__DIR__, 2) . '/Fixtures/SiteBackup/RestoreCompletedEvent.php';
         }
+        $onlyCompleted = $this->load(['enabled' => true])->getDefinition(SiteBackupRestoreCacheListener::class);
+        if (!class_exists(SiteBackupRestoreCacheListener::RESTORE_FAILED_EVENT)) {
+            self::assertSame([['event' => SiteBackupRestoreCacheListener::RESTORE_COMPLETED_EVENT, 'method' => 'onRestoreCompleted']], $onlyCompleted->getTag('kernel.event_listener'), 'one listener per existing event class');
+            require_once dirname(__DIR__, 2) . '/Fixtures/SiteBackup/RestoreFailedEvent.php';
+        }
 
         $listener = $this->load(['enabled' => true])->getDefinition(SiteBackupRestoreCacheListener::class);
 
-        self::assertSame([['event' => SiteBackupRestoreCacheListener::RESTORE_COMPLETED_EVENT, 'method' => 'onRestoreCompleted']], $listener->getTag('kernel.event_listener'));
+        self::assertSame([
+            ['event' => SiteBackupRestoreCacheListener::RESTORE_COMPLETED_EVENT, 'method' => 'onRestoreCompleted'],
+            ['event' => SiteBackupRestoreCacheListener::RESTORE_FAILED_EVENT, 'method' => 'onRestoreFailed'],
+        ], $listener->getTag('kernel.event_listener'));
         self::assertSame(ProfilesInvalidator::class, (string) $listener->getArgument(0));
         self::assertFalse(self::registered($this->load([]), SiteBackupRestoreCacheListener::class), 'never without the process cache');
     }

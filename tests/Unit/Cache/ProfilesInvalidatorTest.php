@@ -31,7 +31,7 @@ final class ProfilesInvalidatorTest extends TestCase
         $db->profile('A', true);
         $kept = $db->processCache->snapshotForUnit($db->entityManager);
 
-        $db->invalidator->invalidate();
+        self::assertTrue($db->invalidator->invalidate());
         self::assertSame(1, $db->pool->deletes(), 'DEL #1');
         self::assertTrue($db->invalidator->isPending());
         self::assertNotSame($kept, $db->processCache->snapshotForUnit($db->entityManager), 'the local holder was dropped');
@@ -78,7 +78,7 @@ final class ProfilesInvalidatorTest extends TestCase
         $db             = $this->db($logger);
         $db->pool->fail = true;
 
-        $db->invalidator->invalidate();
+        self::assertFalse($db->invalidator->invalidate(), 'the failure is reported to the caller');
         $db->invalidator->writeReturned($db->entityManager->getConnection());
 
         self::assertSame(2, $db->pool->deletes());
@@ -91,7 +91,7 @@ final class ProfilesInvalidatorTest extends TestCase
         $db          = $this->db();
         $invalidator = new ProfilesInvalidator();
 
-        $invalidator->invalidate();
+        self::assertTrue($invalidator->invalidate());
         $invalidator->writeReturned($db->entityManager->getConnection());
         $invalidator->flushPending();
         $invalidator->reset();

@@ -15,12 +15,22 @@ final class CookieConsentCacheInvalidateCommandTest extends TestCase
     public function testItInvalidatesWhenTheProcessCacheIsOn(): void
     {
         $invalidator = $this->createMock(CookieConsentCacheInvalidatorInterface::class);
-        $invalidator->expects(self::once())->method('invalidate');
+        $invalidator->expects(self::once())->method('invalidate')->willReturn(true);
         $tester = new CommandTester(new CookieConsentCacheInvalidateCommand($invalidator, true));
 
         self::assertSame(Command::SUCCESS, $tester->execute([]));
         self::assertStringContainsString('was invalidated', $tester->getDisplay());
         self::assertSame(CookieConsentCacheInvalidateCommand::NAME, (new CookieConsentCacheInvalidateCommand($invalidator))->getName());
+    }
+
+    public function testItExitsOneWhenThePoolFailedToDeleteTheToken(): void
+    {
+        $invalidator = $this->createMock(CookieConsentCacheInvalidatorInterface::class);
+        $invalidator->expects(self::once())->method('invalidate')->willReturn(false);
+        $tester = new CommandTester(new CookieConsentCacheInvalidateCommand($invalidator, true));
+
+        self::assertSame(Command::FAILURE, $tester->execute([]));
+        self::assertStringContainsString('could not be invalidated', $tester->getDisplay());
     }
 
     public function testItIsANoOpWhenTheProcessCacheIsOff(): void

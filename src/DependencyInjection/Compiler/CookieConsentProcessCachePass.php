@@ -30,6 +30,13 @@ final class CookieConsentProcessCachePass implements CompilerPassInterface
     /** Adapter classes whose items are local to one process (or one server). */
     public const LOCAL_ADAPTER_CLASSES = [ApcuAdapter::class, ArrayAdapter::class];
 
+    /**
+     * Checks the configured pool (a service, a string id) and warns when it is local to one process or server.
+     *
+     * @param ContainerBuilder $container the container being compiled
+     *
+     * @throws InvalidArgumentException when `process_cache.pool` is not a string or names no service
+     */
     public function process(ContainerBuilder $container): void
     {
         if (!$container->hasParameter(NowoCookieConsentExtension::PROCESS_CACHE_POOL_PARAMETER)) {

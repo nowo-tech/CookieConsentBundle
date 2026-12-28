@@ -15,6 +15,9 @@ interface CookieConsentCacheInvalidatorInterface
 {
     /**
      * Deletes the generation token (now, and again at the end of the current unit of work).
+     *
+     * @return bool false when the shared pool failed to delete the token now (logged; other processes may serve the
+     *              previous profiles until `process_cache.max_age`); true otherwise, a disabled process cache included
      */
-    public function invalidate(): void;
+    public function invalidate(): bool;
 }

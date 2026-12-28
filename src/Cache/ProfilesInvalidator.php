@@ -33,6 +33,11 @@ final class ProfilesInvalidator implements CookieConsentCacheInvalidatorInterfac
     /** DEL #2 is owed at the end of the current unit of work. */
     private bool $pending = false;
 
+    /**
+     * @param ProfilesGeneration|null $generation the shared generation token (null: process cache disabled, no-op)
+     * @param ProfilesProcessCache|null $processCache this process's holder, dropped at once on a write
+     * @param LoggerInterface|null $logger receives a critical record when the pool fails to delete the token
+     */
     public function __construct(
         private readonly ?ProfilesGeneration $generation = null,
         private readonly ?ProfilesProcessCache $processCache = null,
@@ -58,15 +63,17 @@ final class ProfilesInvalidator implements CookieConsentCacheInvalidatorInterfac
     /**
      * DEL #1 now; DEL #2 at the end of the current unit of work.
      */
-    public function invalidate(): void
+    public function invalidate(): bool
     {
         if (!$this->generation instanceof ProfilesGeneration) {
-            return;
+            return true;
         }
 
-        $this->delete();
+        $deleted = $this->delete();
         // @igor-ignore - Unit state (DEL #2 owed by this unit), cleared at the end of every unit of work and at kernel.reset.
         $this->pending = true;
+
+        return $deleted;
     }
 
     /**
@@ -114,7 +121,10 @@ final class ProfilesInvalidator implements CookieConsentCacheInvalidatorInterfac
         $this->flushPending();
     }
 
-    private function delete(): void
+    /**
+     * @return bool false when the pool failed (logged, never thrown)
+     */
+    private function delete(): bool
     {
         $this->processCache?->drop();
 
@@ -122,6 +132,10 @@ final class ProfilesInvalidator implements CookieConsentCacheInvalidatorInterfac
             $this->generation?->bump();
         } catch (Throwable $failure) {
             $this->logger?->critical('Cookie consent process cache: the generation token could not be deleted; other processes may serve the previous profiles until process_cache.max_age.', ['exception' => $failure]);
+
+            return false;
         }
+
+        return true;
     }
 }

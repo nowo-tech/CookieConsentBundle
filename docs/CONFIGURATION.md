@@ -488,13 +488,14 @@ per request. With the process cache:
   when the write's runner returns, else at the end of the writer's request, Messenger message or console command): every
   process reloads on its next request. Covered: the admin profile and cookie definition pages, `saveSettings()`
   (its "only one default" UPDATE included), the provisioning port, any flush of a profile, profile copy, cookie definition
-  or definition copy through Doctrine, and SiteBackupBundle's restore (`RestoreCompletedEvent`, when that bundle is
-  installed);
+  or definition copy through Doctrine, and SiteBackupBundle's restore (`RestoreCompletedEvent` and `RestoreFailedEvent`,
+  when that bundle is installed);
 - a read inside an open transaction, a pool failure or a snapshot larger than `max_bytes` loads for that request only
   and keeps nothing.
 
 **Not seen until `max_age` (or the command):** raw SQL, migrations, SiteBackup chain restores, `nowo:site-backup:db-import`
-and the setup wizard's SQL steps. Run `bin/console nowo:cookie-consent:cache:invalidate` after them (deploy:
+and the setup wizard's SQL steps. Run `bin/console nowo:cookie-consent:cache:invalidate` (exit code 1 when the pool
+failed to delete the token) after them (deploy:
 after `doctrine:migrations:migrate`). Host code can call `CookieConsentCacheInvalidatorInterface::invalidate()`.
 
 **The pool must be shared.** APCu, `array`, or a local filesystem pool across several servers keeps one token per server,

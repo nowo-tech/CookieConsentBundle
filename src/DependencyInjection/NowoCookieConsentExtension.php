@@ -455,9 +455,13 @@ final class NowoCookieConsentExtension extends Extension implements PrependExten
                 ->addTag('kernel.event_subscriber')
                 ->addTag('kernel.reset', ['method' => 'reset']);
 
-            if (class_exists(SiteBackupRestoreCacheListener::RESTORE_COMPLETED_EVENT)) {
-                $container->setDefinition(SiteBackupRestoreCacheListener::class, $internal(new Definition(SiteBackupRestoreCacheListener::class, [new Reference(ProfilesInvalidator::class)]))
-                    ->addTag('kernel.event_listener', ['event' => SiteBackupRestoreCacheListener::RESTORE_COMPLETED_EVENT, 'method' => 'onRestoreCompleted']));
+            $siteBackupListener = null;
+            foreach (SiteBackupRestoreCacheListener::EVENTS as $event => $method) {
+                if (!class_exists($event)) {
+                    continue;
+                }
+                $siteBackupListener ??= $container->setDefinition(SiteBackupRestoreCacheListener::class, $internal(new Definition(SiteBackupRestoreCacheListener::class, [new Reference(ProfilesInvalidator::class)])));
+                $siteBackupListener->addTag('kernel.event_listener', ['event' => $event, 'method' => $method]);
             }
         }
 

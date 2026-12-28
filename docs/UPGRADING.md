@@ -202,7 +202,7 @@ and `schema_ready_cache_ttl` keeps its default (`60`). Identical to 2.3.0 until 
   entity.
 - **Raw writes.** Run `bin/console nowo:cookie-consent:cache:invalidate` after `doctrine:migrations:migrate`, raw SQL on
   the profile tables, or a database restore the bundle does not see (SiteBackup's panel / `nowo:site-backup:restore`
-  restores are seen through its `RestoreCompletedEvent`; chain restores, `nowo:site-backup:db-import` and the setup
+  restores are seen through its `RestoreCompletedEvent` / `RestoreFailedEvent`; chain restores, `nowo:site-backup:db-import` and the setup
   wizard's SQL steps are not). Without it they are seen after `process_cache.max_age`. Host code can call
   `CookieConsentCacheInvalidatorInterface::invalidate()`.
 - **`schema_ready_cache_ttl: -1` (optional).** The validation minimum moves from `0` to `-1`. `-1` memoizes a positive

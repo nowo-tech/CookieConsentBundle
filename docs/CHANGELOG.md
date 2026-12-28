@@ -135,11 +135,13 @@ Target: 2.4.0 (minor, opt-in, no breaking change).
   default" DQL UPDATE included), `CookieDefinitionRepository::saveEdit()` or the provisioner returns, else at the end of
   the writer's unit of work (`kernel.terminate`, Messenger handled / failed, `console.terminate`, `kernel.reset`). A pool
   failure is logged as critical and never fails the write. Public `CookieConsentCacheInvalidatorInterface::invalidate()`
-  and the command `nowo:cookie-consent:cache:invalidate` (no-op when the feature is off) for raw SQL, migrations and
+  and the command `nowo:cookie-consent:cache:invalidate` (no-op when the feature is off; exits 1 when the pool failed to delete the token, as `invalidate()` then returns
+  false) for raw SQL, migrations and
   restores.
 - **SiteBackupBundle restores** — when nowo-tech/site-backup-bundle is installed and the process cache is on, its
-  `RestoreCompletedEvent` (panel restore, `nowo:site-backup:restore`) invalidates the cache
-  (`SiteBackupRestoreCacheListener`, registered only when the event class exists: no dependency).
+  `RestoreCompletedEvent` (panel restore, `nowo:site-backup:restore`) and `RestoreFailedEvent` (a failed restore may
+  have written part of the database) invalidate the cache (`SiteBackupRestoreCacheListener`, one listener per event
+  class that exists: no dependency).
 - **`schema_ready_cache_ttl: -1`** (`CookieConsentSchemaReadySubscriber::PROCESS_LIFETIME`): a positive schema probe is
   memoized for the life of the process (the minimum moves from 0 to -1; default unchanged, 60). A
   `TableNotFoundException` while resolving the profile forgets the memo, so a dropped or restored schema is probed again

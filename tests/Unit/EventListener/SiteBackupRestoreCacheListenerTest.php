@@ -17,4 +17,12 @@ final class SiteBackupRestoreCacheListenerTest extends TestCase
 
         (new SiteBackupRestoreCacheListener($invalidator))->onRestoreCompleted();
     }
+
+    public function testAFailedRestoreInvalidatesTheProcessCache(): void
+    {
+        $invalidator = $this->createMock(CookieConsentCacheInvalidatorInterface::class);
+        $invalidator->expects(self::once())->method('invalidate');
+
+        (new SiteBackupRestoreCacheListener($invalidator))->onRestoreFailed();
+    }
 }
