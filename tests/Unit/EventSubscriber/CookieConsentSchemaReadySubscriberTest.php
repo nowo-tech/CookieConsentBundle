@@ -11,6 +11,7 @@ use Nowo\CookieConsentBundle\Http\ColdStartRequestAttributes;
 use Nowo\CookieConsentBundle\Tests\Unit\Support\MutableClock;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
@@ -104,6 +105,31 @@ final class CookieConsentSchemaReadySubscriberTest extends TestCase
         self::assertNull($this->dispatch($subscriber));
         $clock->advance(10);
         self::assertNull($this->dispatch($subscriber));
+    }
+
+    /**
+     * 2.4.0: -1 memoizes a positive probe for the life of the process (MockClock: a year later still no probe); a
+     * missing table is still never memoized, and clearSchemaReadyMemo() probes again.
+     */
+    public function testProcessLifetimeMemoizesAPositiveProbeUntilCleared(): void
+    {
+        $schemaManager = $this->createMock(AbstractSchemaManager::class);
+        $schemaManager->expects(self::exactly(4))->method('tablesExist')->willReturnOnConsecutiveCalls(false, true, true, true);
+        $connection = $this->createStub(Connection::class);
+        $connection->method('createSchemaManager')->willReturn($schemaManager);
+
+        $clock      = new MockClock('2026-12-28 10:00:00');
+        $subscriber = new CookieConsentSchemaReadySubscriber($connection, $clock, CookieConsentSchemaReadySubscriber::PROCESS_LIFETIME);
+
+        self::assertFalse($this->dispatch($subscriber), 'a missing table is never memoized');
+        self::assertNull($this->dispatch($subscriber), 'probe 2: ready');
+        $clock->sleep(365 * 86400);
+        self::assertNull($this->dispatch($subscriber), 'no probe a year later');
+        $subscriber->clearSchemaReadyMemo();
+        self::assertNull($this->dispatch($subscriber), 'probe 3 after the memo was cleared');
+        self::assertNull($this->dispatch($subscriber));
+        $subscriber->clearSchemaReadyMemo();
+        self::assertNull($this->dispatch($subscriber), 'probe 4');
     }
 
     public function testMissingTableIsNeverMemoized(): void

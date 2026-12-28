@@ -12,6 +12,7 @@ use Nowo\CookieConsentBundle\Entity\CookieDefinition;
 use Nowo\CookieConsentBundle\Entity\CookieDefinitionTranslation;
 use Nowo\CookieConsentBundle\Repository\CookieDefinitionRepository;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 
 final class CookieInventoryProviderTest extends TestCase
 {
@@ -370,5 +371,25 @@ final class CookieInventoryProviderTest extends TestCase
 
         $provider->reset();
         self::assertSame('_pk_id', $provider->listForLocale($config, 'en')[0]['name']);
+    }
+
+    /**
+     * 2.4.0: a profile with an id (an unmanaged copy of the process cache included) has its definitions queried by id.
+     */
+    public function testAProfileWithAnIdIsQueriedById(): void
+    {
+        $config = new CookieConsentConfig();
+        (new ReflectionProperty(CookieConsentConfig::class, 'id'))->setValue($config, 7);
+        $definition = (new CookieDefinition())->setName('_ga')->setCategory('analytics');
+
+        $repository = $this->createMock(CookieDefinitionRepository::class);
+        $repository->expects(self::once())->method('existsByConfigId')->with(7)->willReturn(true);
+        $repository->expects(self::once())->method('findByConfigIdOrdered')->with(7)->willReturn([$definition]);
+        $repository->expects(self::never())->method('findByConfigOrdered');
+        $repository->expects(self::never())->method('existsByConfig');
+
+        $provider = new CookieInventoryProvider($repository, true, []);
+        self::assertTrue($provider->hasDefinitions($config));
+        self::assertSame('_ga', $provider->listForLocale($config, 'en')[0]['name']);
     }
 }
