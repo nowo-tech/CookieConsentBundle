@@ -20,6 +20,7 @@
   - [Modal and bubble tokens](#modal-and-bubble-tokens)
   - [CSP nonce convention (`csp_nonce` request attribute)](#csp-nonce-convention-csp_nonce-request-attribute)
   - [Schema-ready probe (worker mode)](#schema-ready-probe-worker-mode)
+  - [Process cache of the profiles](#process-cache-of-the-profiles)
   - [Recommended DB profile layout](#recommended-db-profile-layout)
 - [Translations](#translations)
   - [How to override (application)](#how-to-override-application)
@@ -77,8 +78,16 @@ nowo_cookie_consent:
     use_cookie_inventory: false
 
     # Seconds a positive "config table exists" probe is memoized per worker (FrankenPHP/RoadRunner).
-    # 0 = probe information_schema on every main request (pre-1.12 behaviour).
+    # 0 = probe information_schema on every main request (pre-1.12 behaviour); -1 (2.4.0) = once per process.
     schema_ready_cache_ttl: 60
+
+    # 2.4.0 (opt-in): one snapshot of the enabled profiles per process behind a token in a SHARED pool (see Process cache)
+    # process_cache:
+    #     enabled: false
+    #     pool: cache.app          # a PSR-6 pool shared by every process and server
+    #     token_ttl: 86400
+    #     max_age: 300
+    #     max_bytes: 524288
 
     # Floating cookie icon button to reopen preferences (any corner)
     preferences_bubble_enabled: false
@@ -161,7 +170,12 @@ Every key accepted under `nowo_cookie_consent` (run `php bin/console config:dump
 | `doctrine.private_entity_manager` | `null` | Since 2.0 the private entity manager is the only mode on your default manager (REQ-ARCH-001 rule 6): unset, the repositories, the admin controllers and the conflict listener use the bundle's private manager (transaction-doctrine's `PrivateEntityManager`) on your default manager's connection, mapping and event manager. `true`: no effect there (deprecated, removed in 3.0); with a dedicated `doctrine.entity_manager` it creates the private manager on that manager (1.34). `false`: build error (removed in 2.0). Ignored without DoctrineBundle. See [Private entity manager](#private-entity-manager) |
 | `use_logger` | `true` | Persist consent choices to `CookieConsentLog` |
 | `use_database_config` | `false` | Load modal copy and display settings from `CookieConsentConfig` profiles (see [Database configuration](#database-configuration)) |
-| `schema_ready_cache_ttl` | `60` | Seconds a positive "config table exists" probe is memoized per worker; `0` probes every main request |
+| `schema_ready_cache_ttl` | `60` | Seconds a positive "config table exists" probe is memoized per worker; `0` probes every main request; `-1` (2.4.0) memoizes it for the life of the process (see [Schema-ready probe](#schema-ready-probe-worker-mode)) |
+| `process_cache.enabled` | `false` | 2.4.0, opt-in. Serve the enabled profiles from one snapshot per process behind a generation token in a shared pool: 0 SQL per request (see [Process cache of the profiles](#process-cache-of-the-profiles)) |
+| `process_cache.pool` | `cache.app` | Service id of a PSR-6 pool **shared by every process and server** (Redis, Memcached, a database pool). The build fails if it is not a service; a pool on `cache.adapter.apcu` / `cache.adapter.array` gets a "not shared" warning in the container build log |
+| `process_cache.token_ttl` | `86400` | Seconds on the token item (Redis `volatile-lru` needs a TTL; `0` = no expiry). An expired token costs one reload per process |
+| `process_cache.max_age` | `300` | Hard bound, in seconds, on a process snapshot: raw SQL, a migration, a restore or a lost invalidation are seen after it; `0` = no age bound |
+| `process_cache.max_bytes` | `524288` | A snapshot larger than this (serialized bytes) is not kept across requests (warning log): the 2.3 cost |
 | `use_cookie_inventory` | `false` | Expose cookie definitions in the preferences modal and legal pages |
 | `cookie_inventory` | `[]` | Static cookie definitions used when the active profile has no `CookieDefinition` rows (see [Cookie inventory](#cookie-inventory)) |
 
@@ -451,6 +465,63 @@ When JS injects the modal `<style>` it sets `nonce` from, in order: the loader s
 ### Schema-ready probe (worker mode)
 
 `CookieConsentSchemaReadySubscriber` (`kernel.request`, priority 33) checks that the consent config table exists so cold-start requests skip database work. A positive result is memoized in the service for `schema_ready_cache_ttl` seconds and deliberately **not** reset between requests, so in FrankenPHP worker mode only the first request per worker per TTL window probes the schema. A missing table is never memoized (probing continues until migrations run). Set `schema_ready_cache_ttl: 0` to probe on every request.
+
+2.4.0: `schema_ready_cache_ttl: -1` (`CookieConsentSchemaReadySubscriber::PROCESS_LIFETIME`) memoizes a positive probe
+for the life of the process: one probe per worker. A missing table is still never memoized. When resolving the profile
+hits a missing table (`TableNotFoundException`, e.g. a schema dropped or restored at runtime), the memo is forgotten and
+the next request probes again. The probe cannot run at cache warm-up instead: the warm-up may run without a database
+(image build) and the compiled container is shared, so the first request of each process is the earliest correct point.
+
+### Process cache of the profiles
+
+2.4.0, **opt-in** (`process_cache.enabled: false` by default, identical to 2.3). With `use_database_config: true`, every
+main request resolves the active profile: 2.3 runs 2 queries on `dashboard_cookie_config` and 1 on its translation table
+per request. With the process cache:
+
+- a generation token (a random 128-bit hex string) lives in `process_cache.pool`, under
+  `nowo_cookie_consent.profiles.gen.v1.<xxh128(database, host, port, profile table)>`; the token lives **only** in the pool;
+- each process keeps ONE snapshot of the enabled profiles and their translations (plain column arrays, no entity) loaded
+  under that token with 2 DBAL queries;
+- each request reads the token (one cache GET) and, when it matches and the snapshot is younger than `max_age`, hydrates
+  fresh, **unmanaged** copies from the snapshot: 0 SQL on the profile tables;
+- a write deletes the token (DEL #1 at once, inside the transaction when there is one; DEL #2 after the outermost commit,
+  when the write's runner returns, else at the end of the writer's request, Messenger message or console command): every
+  process reloads on its next request. Covered: the admin profile and cookie definition pages, `saveSettings()`
+  (its "only one default" UPDATE included), the provisioning port, any flush of a profile, profile copy, cookie definition
+  or definition copy through Doctrine, and SiteBackupBundle's restore (`RestoreCompletedEvent`, when that bundle is
+  installed);
+- a read inside an open transaction, a pool failure or a snapshot larger than `max_bytes` loads for that request only
+  and keeps nothing.
+
+**Not seen until `max_age` (or the command):** raw SQL, migrations, SiteBackup chain restores, `nowo:site-backup:db-import`
+and the setup wizard's SQL steps. Run `bin/console nowo:cookie-consent:cache:invalidate` after them (deploy:
+after `doctrine:migrations:migrate`). Host code can call `CookieConsentCacheInvalidatorInterface::invalidate()`.
+
+**The pool must be shared.** APCu, `array`, or a local filesystem pool across several servers keeps one token per server,
+so other servers see a change only after `max_age`. A pool built on `cache.adapter.apcu` / `cache.adapter.array` gets a
+warning in the container build log.
+
+```yaml
+framework:
+    cache:
+        pools:
+            cache.cookie_consent: { adapter: cache.app, default_lifetime: 86400 }   # cache.app on Redis in production
+
+nowo_cookie_consent:
+    use_database_config: true
+    schema_ready_cache_ttl: -1
+    process_cache: { enabled: true, pool: cache.cookie_consent, max_age: 300 }
+```
+
+**Unmanaged copies.** With the process cache on, `findDefaultEnabled()`, `findAllEnabled()` and
+`findAllEnabledNonDefault()` of `CookieConsentConfigRepository` (and the profile on the request attribute
+`nowo_cookie_consent_config`) are copies no entity manager holds: never `persist()` / `flush()` them, and their
+`getCookieDefinitions()` is empty. Load the managed entity with `find($id)` to edit it (see UPGRADING). The cookie
+inventory queries the definitions by the profile id.
+
+Memory: one generation per process (a few profiles × locales, a few KB), replaced on a new token, never accumulated,
+capped by `max_bytes`. FrankenPHP worker mode: the holder deliberately survives requests and `kernel.reset`
+(REQ-RUNTIME-002 exception, owner OK 2026-12-28; see `FRANKENPHP-WORKER-AUDIT.md`).
 
 ### Recommended DB profile layout
 
@@ -1150,7 +1221,8 @@ runtime-settings mechanism of this bundle; it is not duplicated by a second port
 
 | Key | Type | Default | Secret | Env-only | Why env-only |
 | --- | --- | --- | --- | --- | --- |
-| `schema_ready_cache_ttl` | int, >= 0 | `60` | no | yes | tunes the probe that checks whether the consent config table exists, a check that must run **before** the database can be trusted (REQ-RUNTIME-004 rule 6: anything needed before the database is available). Reading its own lifetime from that table is circular. |
+| `schema_ready_cache_ttl` | int, >= -1 | `60` | no | yes | tunes the probe that checks whether the consent config table exists, a check that must run **before** the database can be trusted (REQ-RUNTIME-004 rule 6: anything needed before the database is available). Reading its own lifetime from that table is circular. |
+| `process_cache.*` | bool / string / int | see above | no | yes | 2.4.0: the cache in front of the profile tables; reading its own settings from those tables (or from a store behind the same cache) is circular, and the pool is a service id, decided when the container is built. |
 | `fetch_config_via_api` | bool | `false` | no | yes | selects how the front-end receives its configuration (inline or through the public `GET /cookie-consent/config` route). It is wiring of the delivery path (renderer, Twig globals, script), decided when the container is built, and it exposes a public endpoint, so it is kept out of the database. |
 
 All other options (`use_database_config`, `doctrine.*`, `table_prefix`, `security.*`, `web_ui.*`, `personal_data.*`,

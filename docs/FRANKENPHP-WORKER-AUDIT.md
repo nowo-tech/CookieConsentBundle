@@ -4,7 +4,7 @@
 |-------|-------|
 | Package | `nowo-tech/cookie-consent-bundle` (`symfony-bundle`) |
 | Audited revision | `v1.30.0` (first audit `v1.10.0`; the 1.28-1.30 ports and the kept-alive tests are covered in the last section); 1.30.2 additions listed in the service table |
-| Audit date | 2026-09-24, refreshed 2026-11-12 and 2026-11-16 (1.30.2) |
+| Audit date | 2026-09-24, refreshed 2026-11-12, 2026-11-16 (1.30.2) and 2026-12-28 (2.4.0 process cache, see the last section) |
 | Method | Manual review of every PHP file under `src/` (services, controllers, subscribers, Doctrine listener, Twig extensions, renderer, form types, repositories, DI extension, compiler passes, `Resources/config/services.yaml`). Symfony `Translator` / `LocaleSwitcher` internals checked in `vendor/` where the bundle depends on them |
 | **Verdict** | ✅ **Viable under scenario B** (`reset_kernel false`) — request data is read per call, bundle memos are cleared at the start of every main request by a bundle-owned subscriber, database texts no longer mutate the shared translator. Clearing the application's EntityManager identity map between requests remains the application's responsibility |
 | Original verdict | ❌ Not viable (as of `v1.9.7` / `e36c6b8`) — `CookieChecker` and `CookieLogger` captured the main `Request` in their constructor |
@@ -24,6 +24,8 @@
   - [W-06 — Unvalidated `locale` in the config API creates translator catalogues (Medium)](#w-06--unvalidated-locale-in-the-config-api-creates-translator-catalogues-medium)
 - [Usage recommendations in worker mode](#usage-recommendations-in-worker-mode)
 - [Re-audit triggers](#re-audit-triggers)
+- [Kept-alive kernel, reset false (1.30.0)](#kept-alive-kernel-reset-false-1300)
+- [Process cache (2.4.0) — REQ-RUNTIME-002 exception](#process-cache-240--req-runtime-002-exception)
 
 ## Execution model assumed
 
@@ -73,7 +75,10 @@ A bundle that is safe under **B** is safe under **A** and under classic mode / P
 | `EventSubscriber\CookieConsentRuntimeCacheResetSubscriber` (`kernel.request`, 4096) — new | yes | none; resets the three memoizing services on main requests | ✅ | ✅ |
 | `Twig\CookieConsentTranslationTwigExtension` — new | yes | none; reads the request attribute per call | ✅ | ✅ |
 | `EventSubscriber\CookieConsentFormSubscriber` (`kernel.response`) | yes | none itself; depends on `CookieLogger` | ✅ | ✅ |
-| `EventSubscriber\CookieConsentSchemaReadySubscriber` (`kernel.request`, 33) | yes | `readyUntil` (intentional per-worker memo of a positive probe, bounded by `schema_ready_cache_ttl`; negative results never memoized) | ✅ | ✅ |
+| `EventSubscriber\CookieConsentSchemaReadySubscriber` (`kernel.request`, 33) | yes | `readyUntil` (intentional per-worker memo of a positive probe, bounded by `schema_ready_cache_ttl`; negative results never memoized; 2.4.0: `-1` keeps it for the process lifetime, forgotten on a `TableNotFoundException` while resolving the profile) | ✅ | ✅ |
+| `Cache\ProfilesProcessCache` (2.4.0, only with `process_cache.enabled`) | yes | `token` + `snapshot`: the versioned cross-request process holder of the enabled profiles (plain column arrays, no entity, no secret), **deliberately not reset** at boundaries nor at `kernel.reset` — REQ-RUNTIME-002 exception, owner OK 2026-12-28 (see "Process cache (2.4.0)" below) | ✅ | ✅ |
+| `Cache\ProfilesInvalidator` (2.4.0) | yes | `pending` (DEL #2 owed by the current unit), cleared at `kernel.terminate`, Messenger handled / failed, `console.terminate` and `kernel.reset` | ✅ | ✅ |
+| `Cache\ProfilesGeneration`, `Cache\ProfileHydrator`, `Command\CookieConsentCacheInvalidateCommand`, `EventListener\SiteBackupRestoreCacheListener` (2.4.0) | yes | none (the key is derived per call; the hydrator builds new objects per call) | ✅ | ✅ |
 | `EventSubscriber\CookieConsentAdminAccessSubscriber` | yes | none | ✅ | ✅ |
 | `EventListener\CookieConsentConfigRuntimeCacheListener` (Doctrine) | yes | none; clears resolver/repository/inventory caches on config, copy and cookie definition changes | ✅ | ✅ |
 | `Twig\CookieConsentTwigExtension` | yes | none itself; depends on `CookieChecker` | ✅ | ✅ |
@@ -173,3 +178,38 @@ writer returns a new immutable `ConsentCookieJar` per call.
 Rule 7: the bundle never clears the host's default EntityManager. `CookieLogger` inserts its rows with DBAL, resolves the
 manager through `ManagerRegistry` per call, and keeps no log row in the identity map; clearing the
 application's own identity map stays the host's job.
+
+## Process cache (2.4.0) — REQ-RUNTIME-002 exception
+
+**Owner decision, 2026-12-28:** `Cache\ProfilesProcessCache` is approved as a REQ-RUNTIME-002 exception (rules 1 and 2)
+for this versioned cross-request process holder. The precedent is `CookieConsentSchemaReadySubscriber`'s schema memo.
+Every property write carries `// @igor-ignore - Versioned process cache of committed consent-profile rows (plain column
+arrays, no entity), re-validated against the shared generation token at the start of every unit; bounded by max_bytes /
+max_age (REQ-RUNTIME-002 exception, owner OK 2026-12-28).`
+
+Why it is safe to keep across requests (opt-in, `process_cache.enabled: false` by default):
+
+- **Plain data only.** The holder keeps `{token, snapshot}`; the snapshot holds the committed rows of the enabled
+  profiles and their translations as column arrays (no entity, no object, no secret, no request or user data). Every
+  unit of work hydrates its own fresh, unmanaged entities from it (`Cache\ProfileHydrator`), and the repository's
+  per-unit memo is still cleared at every boundary: nothing a request mutates reaches the next one.
+- **Re-validated every unit.** The first read of each request, Messenger message or command reads the generation token
+  from the shared pool; a different token, or a snapshot older than `max_age`, reloads.
+- **Bounded.** One generation per process (replaced, never accumulated), capped by `max_bytes`; a larger snapshot is
+  not kept.
+- **Never stale from a transaction.** A load inside an open transaction is used for that unit only and never kept; the
+  token is created before any row is loaded; a write deletes the token at once and again after the outermost commit
+  (`Cache\ProfilesInvalidator`), so another process is stale at most for the writer's own unit. Raw SQL and restores
+  the bundle does not see are bounded by `max_age` (or `nowo:cookie-consent:cache:invalidate`).
+- **Not in the reset chains.** The holder is not tagged `kernel.reset` and is not among
+  `CookieConsentPrivateManagerBoundarySubscriber`'s resettables; `reset()` exists for tests and the explicit API only.
+  `Cache\ProfilesInvalidator` (unit state) is tagged `kernel.reset` and cleared at every end of unit.
+
+| Test | What it proves |
+| --- | --- |
+| `tests/Integration/Kernel/WorkerKeptAliveDoctrineKernelTest.php` (`testAKeptAliveKernelLoadsTheProfilesOnceThenRunsNoSqlWithFlatMemory`) | ONE kept-alive kernel, no services resetter, 2,000 main requests alternating two locales and two routes: 1 load (2 DBAL queries), then 0 SQL on the config tables; the right profile and locale copy per request; one schema probe (`-1`); memory growth under 4 MiB after warm-up; a save in the same kernel costs exactly one reload |
+| `tests/Integration/Kernel/ProcessCacheKernelTest.php` | admin definition new / edit / delete, profile settings save (with "only one default") and the provisioner each end with DEL #1 + DEL #2 and nothing owed; two kernels sharing a file SQLite database and a filesystem pool: a save in A is read by B's next request, a raw write is seen after `max_age` or the command |
+| `tests/Unit/Cache/ProfilesProcessCacheTest.php`, `ProfilesGenerationTest.php`, `ProfilesInvalidatorTest.php` | hit (one GET, 0 SQL), miss (token saved before any row), mismatch, `max_age` (MockClock), oversize, pool failure, in-transaction load never kept, rollback, reset; key per database and table prefix; DEL #1 / DEL #2 and failures |
+| `tests/Integration/ProcessCache/ProfileHydratorTest.php` | every column of `ClassMetadata::fieldMappings` of both entities round-trips; copies are unmanaged; a mutation in unit 1 is invisible in unit 2 |
+| `tests/Integration/ProcessCache/ProfilesRepositoryProcessCacheTest.php` | the snapshot path chooses what the ORM path chooses (route, priority, default, several defaults); definitions queried by id |
+
