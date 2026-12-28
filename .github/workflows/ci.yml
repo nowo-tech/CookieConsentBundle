@@ -335,7 +335,7 @@ jobs:
           composer update --with-all-dependencies --prefer-dist --no-progress --no-interaction
         if: env.HEAVY == 'true'
 
-      - name: Concurrency and provisioning tests on MySQL 8.4, MariaDB 11.4 and PostgreSQL 16 (none may be skipped)
+      - name: Concurrency, provisioning and process-cache tests on MySQL 8.4, MariaDB 11.4 and PostgreSQL 16 (none may be skipped)
         timeout-minutes: 10
         run: |
           for url in \
@@ -346,6 +346,8 @@ jobs:
             COOKIE_CONSENT_TEST_DATABASE_URL="$url" vendor/bin/phpunit --group database --no-coverage --fail-on-skipped tests/Integration/Database
             # 1.36: the provisioning port on the same server (exact keys, retries, the host manager left alone).
             COOKIE_CONSENT_TEST_DATABASE_URL="$url" vendor/bin/phpunit --no-coverage --fail-on-skipped tests/Integration/Provisioning
+            # 2.4.0: the process cache's DBAL snapshot query, the hydration of every mapped column and the repository parity.
+            COOKIE_CONSENT_TEST_DATABASE_URL="$url" vendor/bin/phpunit --no-coverage --fail-on-skipped tests/Integration/ProcessCache tests/Unit/Cache
             echo "::endgroup::"
           done
         if: env.HEAVY == 'true'
