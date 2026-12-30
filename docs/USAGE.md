@@ -544,7 +544,7 @@ interface CookieConsentProvisionerInterface
 }
 ```
 
-A Beacon-like demo / platform seeder (a console command or an application service; it never sees an entity, a
+A demo or platform seeder (a console command or an application service; it never sees an entity, a
 repository or an entity manager of the bundle):
 
 ```php
