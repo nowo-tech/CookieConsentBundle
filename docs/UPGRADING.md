@@ -1785,7 +1785,7 @@ php bin/console assets:install
 4. `/cookie-consent/config?locale=` now falls back to an enabled locale (primary subtag, then `default_locale`)
    instead of accepting any value.
 5. **Host Doctrine under scenario B:** clearing the application's EntityManager identity map between requests remains
-   the host application's responsibility (the bundle detaches its own consent log rows after flush).
+   The host application's responsibility (the bundle detaches its own consent log rows after flush).
 
 ## From 1.9.6 to 1.9.7
 

@@ -3,7 +3,7 @@
 **Feature Branch**: `002-admin-chrome-hooks`
 **Status**: Implemented (1.13.0); deprecated in 1.16 (UiKit theme slots); **removed in 2.0.0** (`web_ui.chrome` and `AdminChrome`, see docs/UPGRADING.md "Removed")
 **Package**: `nowo-tech/cookie-consent-bundle`
-**Upstream driver**: symfony-beacon spec 134 (kit upstream improvements) — FR-010 (CookieConsent panel)
+**Upstream driver**: host application spec 134 (kit upstream improvements) — FR-010 (CookieConsent panel)
 **Baseline**: [`001-baseline`](../001-baseline/spec.md)
 
 ---
@@ -14,7 +14,7 @@ Hosts re-skin the admin Web UI (cookie inventory list / form, profile settings) 
 
 ## Problem
 
-Beacon forked eight admin templates (~249 lines) only to repaint chrome: Beacon tab partial, panel wrappers instead of Bootstrap cards, Beacon button classes, UiKit table classes, FormKit theme instead of `bootstrap_5_layout`, host pagination partial, extra stylesheet after `nowo-ui.css`, `data-testid` hooks. Each fork froze vendor behaviour (e.g. the Beacon `_table` still built its own delete form after the bundle moved to controller `delete_forms`; the Beacon `base` lost the 1.12 CSP nonce).
+The host application forked eight admin templates (~249 lines) only to repaint chrome: the host application tab partial, panel wrappers instead of Bootstrap cards, the host application button classes, UiKit table classes, FormKit theme instead of `bootstrap_5_layout`, host pagination partial, extra stylesheet after `nowo-ui.css`, `data-testid` hooks. Each fork froze vendor behaviour (e.g. the host application `_table` still built its own delete form after the bundle moved to controller `delete_forms`; the host application `base` lost the 1.12 CSP nonce).
 
 ## Requirements
 
@@ -36,24 +36,24 @@ Beacon forked eight admin templates (~249 lines) only to repaint chrome: Beacon 
 | `tests/Unit/DependencyInjection/AdminChromeConfigurationTest.php` | Config tree defaults, hyphenated attributes, invalid values, extension → Twig global |
 | `tests/Unit/DependencyInjection/Compiler/TwigPathsPassTest.php` | `!NowoCookieConsentBundle` path |
 
-## Beacon fork verdicts (symfony-beacon `templates/bundles/NowoCookieConsentBundle/admin/`)
+## Host fork verdicts (the host application `templates/bundles/NowoCookieConsentBundle/admin/`)
 
 Diffed against v1.12.0. "Chrome" = classes / wrappers / partial choice; "behaviour" = routes, forms, CSRF, ids.
 
 | Fork | Lines | Diff classification | Verdict | Replacement |
 | --- | ---: | --- | --- | --- |
 | `base.html.twig` | 30 | Chrome: re-include `kit/_kit_admin_styles.html.twig` after `nowo-ui.css`. Regression: drops the 1.12 CSP nonce on `nowo-ui-confirm.js`. | **Delete** | `templates.styles_after: 'kit/_kit_admin_styles.html.twig'` |
-| `_admin_area_nav.html.twig` | 24 | Chrome: Beacon `shared/_tabs.html.twig`, `mb-4`, `data-testid`. Same routes / labels. | **Delete** | `templates.tabs: 'shared/_tabs.html.twig'` (contract-compatible), `classes.area_nav`, `attributes.area_nav` |
+| `_admin_area_nav.html.twig` | 24 | Chrome: the host application `shared/_tabs.html.twig`, `mb-4`, `data-testid`. Same routes / labels. | **Delete** | `templates.tabs: 'shared/_tabs.html.twig'` (contract-compatible), `classes.area_nav`, `attributes.area_nav` |
 | `config/_settings_section_tabs.html.twig` | 16 | Chrome: same as above, `beacon-tabs--sections`. | **Delete** | same `templates.tabs`, `classes.section_tabs`, `attributes.section_tabs` |
 | `_pagination.html.twig` | 10 | Chrome: delegate to `kit/_pagination.html.twig`. | **Delete** | `templates.pagination: 'kit/_pagination.html.twig'` (receives `page_size`, `item_count`, `framework`) |
 | `cookie_definition/_table.html.twig` | 74 | Chrome: UiKit table classes, `row_actions_display` from UiKit, non-sm confirm buttons. Stale behaviour: own `csrf_action_form` delete form instead of controller `delete_forms`. | **Delete** | `classes.table_wrap/table/confirm_cancel/confirm_delete`, `row_actions_display: inherit`; vendor delete forms win |
 | `cookie_definition/index.html.twig` | 24 | Chrome: no in-page h1, toolbar header, `btn-primary`, panel + `data-testid`, pagination inside the panel. | **Delete** | `page_title_tag: h2` (or `none`), `classes.page_header/page_title/page_intro/button_primary/table_panel`, `attributes.table_panel`. Only nuance: pagination renders after (not inside) the panel; if that matters, shrink to an `@!` fork overriding `nowo_cookie_consent_admin_table_wrapper`. |
-| `cookie_definition/form.html.twig` | 37 | Chrome: FormKit theme via `form/_fields.html.twig`, panel, Beacon buttons, title inside panel, "← Cookie inventory" back link. | **Delete** | `templates.form_theme: ~`, `templates.form_fields: 'form/_fields.html.twig'`, `classes.form_panel/form_panel_body/form/form_actions/button_primary/button_secondary`, `attributes.form_panel`. The back link is dropped (area tab + Cancel already navigate back); if required, shrink to an `@!` fork overriding `nowo_cookie_consent_admin_page_header`. |
-| `config/settings.html.twig` | 34 | Chrome: FormKit fields, panel + `data-testid` (E2E), section title/lead classes, Beacon button. | **Delete** | `classes.settings_panel/settings_panel_body/section_title/section_lead/settings_actions/form/button_primary`, `attributes.settings_panel`, `templates.form_theme/form_fields` |
+| `cookie_definition/form.html.twig` | 37 | Chrome: FormKit theme via `form/_fields.html.twig`, panel, the host application buttons, title inside panel, "← Cookie inventory" back link. | **Delete** | `templates.form_theme: ~`, `templates.form_fields: 'form/_fields.html.twig'`, `classes.form_panel/form_panel_body/form/form_actions/button_primary/button_secondary`, `attributes.form_panel`. The back link is dropped (area tab + Cancel already navigate back); if required, shrink to an `@!` fork overriding `nowo_cookie_consent_admin_page_header`. |
+| `config/settings.html.twig` | 34 | Chrome: FormKit fields, panel + `data-testid` (E2E), section title/lead classes, the host application button. | **Delete** | `classes.settings_panel/settings_panel_body/section_title/section_lead/settings_actions/form/button_primary`, `attributes.settings_panel`, `templates.form_theme/form_fields` |
 
-Nothing must stay: every diff is chrome. After adoption Beacon keeps only `templates/kit/cookie_consent_admin_layout.html.twig` (layout bridge) plus the config below (Beacon FR-024).
+Nothing must stay: every diff is chrome. After adoption the host application keeps only `templates/kit/cookie_consent_admin_layout.html.twig` (layout bridge) plus the config below (the host application FR-024).
 
-### Suggested Beacon config
+### Suggested host config
 
 ```yaml
 nowo_cookie_consent:

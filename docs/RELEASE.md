@@ -66,7 +66,7 @@ Update README **Tests and coverage** percentages after each release when coverag
 - **v1.9.6** — PHP 8.2 minimum; PSR evaluation docs; demo MySQL env policy.
 - **v1.9.5** — `nowo_cookie_consent_render()` in-process modal embed (no kernel sub-request).
 - **v1.9.2** — Memoize consent profile Doctrine lookups per request; reuse resolved config in modal sub-request.
-- **v1.9.0** — CSP-safe standalone modal CSS; Beacon skin upstream; bottom-left + equal-weight defaults for new profiles.
+- **v1.9.0** — CSP-safe standalone modal CSS; host skin upstream; bottom-left + equal-weight defaults for new profiles.
 - **v1.7.0** — Cold-start skip for Doctrine-backed consent (SiteBackup attribute).
 
 | Version | Date | Notes |
