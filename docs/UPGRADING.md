@@ -2,6 +2,7 @@
 
 ## Table of contents
 
+- [Unreleased](#unreleased)
 - [To 2.4.0](#to-240)
 - [To 2.3.0](#to-230)
 - [To 2.2.1](#to-221)
@@ -168,6 +169,26 @@
   - [Breaking changes](#breaking-changes-19)
 - [Future versions](#future-versions)
 - [Getting help](#getting-help)
+
+## Unreleased
+
+From **2.4.0**. No database schema change. Nothing to do when the options below are unset, literals or a `%parameter%` that
+holds a literal.
+
+**`security.allow_unauthenticated` as an environment variable** (`%env(bool:NAME)%`), directly or through a parameter: the
+build now stops with `"nowo_cookie_consent.security.allow_unauthenticated" must be a literal true or false`. The option counted as
+`true` whatever the variable said: the consent admin pages did not ask your roles or your `security.access_checker`.
+Remove the option, or write the value in the environment that needs it:
+
+```yaml
+when@dev:
+    nowo_cookie_consent:
+        security:
+            allow_unauthenticated: true # local demos only
+```
+
+**Users without the right role get 403 from the consent admin pages from now on. Check the consent profiles for changes you
+do not know.** Clear and warm up the cache of each environment before you deploy.
 
 ## To 2.4.0
 

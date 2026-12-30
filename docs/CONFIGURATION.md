@@ -263,7 +263,7 @@ nowo_cookie_consent:
 | `web_ui.route_prefix_redirects` | `true` | 2.3: with another prefix, the old paths redirect (301 / 308) after the same access check |
 | `security.access_checker` | `null` | Service id implementing `CookieConsentAccessCheckerInterface` |
 | `security.access_roles` | `[ROLE_ADMIN]` | Roles allowed in the admin (empty = deny) |
-| `security.allow_unauthenticated` | `false` | Demo/dev only |
+| `security.allow_unauthenticated` | `false` | Demo/dev only. Literal `true` or `false`, or a `%parameter%` that holds one: it is read while the container is built, so `%env(bool:NAME)%` is refused. Use `when@dev` or `config/packages/dev/` to set it per environment. |
 
 ### GDPR personal data (`personal_data`)
 
