@@ -45,6 +45,8 @@ There is no separate executable spec language (for example Gherkin); Spec Kit sp
 - Documented integration (root `README.md` and `docs/`).
 - Configuration in [`CONFIGURATION.md`](CONFIGURATION.md) and runtime behavior in [`USAGE.md`](USAGE.md).
 - Frontend entrypoint `nowo-consent-modal.js` built from TypeScript via Vite.
+- Web admin for the cookie inventory and profile settings, with a configurable route prefix (2.3).
+- Bubble and modal illustrations (2.2) and the opt-in process cache of the consent profiles (2.4).
 - Consumer-facing changes in [`CHANGELOG.md`](CHANGELOG.md) and [`UPGRADING.md`](UPGRADING.md).
 
 **Explicit non-goals**

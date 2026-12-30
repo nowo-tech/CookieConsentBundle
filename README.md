@@ -92,7 +92,6 @@ See [Demo with FrankenPHP](docs/DEMO-FRANKENPHP.md) for development vs. producti
 - [Installation](docs/INSTALLATION.md)
 - [Configuration](docs/CONFIGURATION.md)
 - [Usage](docs/USAGE.md)
-- [Concurrency (REQ-RUNTIME-003)](docs/CONCURRENCY.md)
 - [Contributing](docs/CONTRIBUTING.md)
 - [Code of Conduct](CODE_OF_CONDUCT.md)
 - [Changelog](docs/CHANGELOG.md)
@@ -105,6 +104,7 @@ See [Demo with FrankenPHP](docs/DEMO-FRANKENPHP.md) for development vs. producti
 
 ### Additional documentation
 
+- [Concurrency (REQ-RUNTIME-003)](docs/CONCURRENCY.md)
 - [PSR evaluation (REQ-CS-007)](docs/PSR.md)
 - [Demo with FrankenPHP](docs/DEMO-FRANKENPHP.md)
 - [FrankenPHP worker audit](docs/FRANKENPHP-WORKER-AUDIT.md)
@@ -114,8 +114,8 @@ See [Demo with FrankenPHP](docs/DEMO-FRANKENPHP.md) for development vs. producti
 
 | Language | Lines (approx.) | Command |
 | --- | --- | --- |
-| PHP | **99.69%** line coverage on `src/` (gate ≥99%; run `make test-coverage` to refresh). See [`docs/COVERAGE.md`](docs/COVERAGE.md). | `make test-coverage` |
-| TypeScript | **97.9%** lines (min of statements/branches/functions/lines: **91.91%**, gate ≥90%) | `make test-ts` |
+| PHP | **99.82%** line coverage on `src/` (gate ≥99%; run `make test-coverage` to refresh). See [`docs/COVERAGE.md`](docs/COVERAGE.md). | `make test-coverage` |
+| TypeScript | **97.98%** lines (min of statements/branches/functions/lines: **92.03%**, gate ≥90%) | `make test-ts` |
 
 ```bash
 make test

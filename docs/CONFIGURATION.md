@@ -33,6 +33,7 @@
 - [Granular cookie selection](#granular-cookie-selection)
 - [Page interaction overlay](#page-interaction-overlay)
 - [Preferences bubble](#preferences-bubble)
+  - [Keeping the bubble clear of page content](#keeping-the-bubble-clear-of-page-content)
   - [Bubble icon allow-list](#bubble-icon-allow-list)
   - [Two-step modal](#two-step-modal)
 - [Illustrations](#illustrations)
