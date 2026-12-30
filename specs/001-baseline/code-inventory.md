@@ -2,7 +2,7 @@
 
 **Baseline spec**: [`spec.md`](spec.md)  
 **Package**: `nowo-tech/cookie-consent-bundle`  
-**Last audited**: 2026-11-25
+**Last audited**: 2026-12-30 (2.4.0)
 
 ## TypeScript production (`src/Resources/assets/src/`)
 
@@ -117,7 +117,7 @@ Co-located Vitest sources under `src/` (compiled/tested in CI; not shipped to Pa
 | `DependencyInjection/Compiler/TwigPathsPass.php` | Compiler pass | FR-TWIG-001 |
 | `DependencyInjection/Configuration.php` | Config tree | FR-CFG-001 |
 | `DependencyInjection/NowoCookieConsentExtension.php` | DI extension | FR-CFG-002 |
-| `DependencyInjection/TablePrefixListener.php` | PHP class | FR-PHP-001 |
+| `DependencyInjection/TablePrefixListener.php` | Table prefix for the bundle entities | FR-CFG-002 |
 | `Entity/CookieConsentConfig.php` | Doctrine entity | FR-ORM-001 |
 | `Entity/CookieConsentConfigTranslation.php` | Doctrine entity | FR-ORM-001 |
 | `Entity/CookieConsentLog.php` | Doctrine entity | FR-ORM-001 |
@@ -237,6 +237,41 @@ Co-located Vitest sources under `src/` (compiled/tested in CI; not shipped to Pa
 | `Provisioning/InvalidProvisioningSpecException.php` | A value object built with a value the bundle cannot store. | FR-PROV-001 |
 | `Provisioning/CookieConsentProvisioningException.php` | No default profile, or a unique key that still refused the write after every attempt. | FR-PROV-002, FR-PROV-003 |
 
+## Process cache of the consent profiles (2.4.0)
+
+| Source file | Spec section | Requirement IDs |
+| --- | --- | --- |
+| `Cache/CookieConsentCacheInvalidatorInterface.php` | Public invalidation port for writes the bundle does not see | FR-CACHE-003 |
+| `Cache/ProfileHydrator.php` | Fresh unmanaged profile and translation copies from a snapshot | FR-CACHE-002 |
+| `Cache/ProfilesGeneration.php` | Generation token in the shared PSR-6 pool | FR-CACHE-001 |
+| `Cache/ProfilesInvalidator.php` | Two deletes of the token, at once and after commit | FR-CACHE-003 |
+| `Cache/ProfilesProcessCache.php` | The single process holder `{token, snapshot}` | FR-CACHE-001 |
+| `Cache/ProfilesSnapshot.php` | Committed rows as plain column arrays | FR-CACHE-001 |
+| `Command/CookieConsentCacheInvalidateCommand.php` | `nowo:cookie-consent:cache:invalidate` | FR-CACHE-003 |
+| `DependencyInjection/Compiler/CookieConsentProcessCachePass.php` | Build-time checks of `process_cache` | FR-CACHE-004 |
+| `EventListener/SiteBackupRestoreCacheListener.php` | Invalidates on a finished or failed restore | FR-CACHE-003 |
+
+## Illustrations (2.2)
+
+| Source file | Spec section | Requirement IDs |
+| --- | --- | --- |
+| `Illustration/CookieConsentIllustration.php` | Validated picture value object | FR-ILL-001 |
+| `Illustration/CookieConsentIllustrationContext.php` | Slot, locale and profile given to the provider | FR-ILL-002 |
+| `Illustration/CookieConsentIllustrationProviderInterface.php` | Host port that picks a picture | FR-ILL-002 |
+| `Illustration/CookieConsentIllustrationResolver.php` | Provider, then configuration, with safe fallback | FR-ILL-002 |
+| `Illustration/CrossOriginIllustrationException.php` | URL on another origin than the request | FR-ILL-001 |
+| `Twig/CookieConsentIllustrationTwigExtension.php` | Twig access to the illustrations | FR-ILL-003 |
+| `Resources/views/_illustration.html.twig` | Illustration frame and image markup | FR-ILL-003 |
+| `Resources/assets/src/illustration.ts` | One pop of the bubble picture after a choice | FR-ILL-003 |
+| `Resources/assets/src/illustration.test.ts` | Vitest of `illustration.ts` | FR-TEST-TS-001 |
+
+## Admin route prefix (2.3.0)
+
+| Source file | Spec section | Requirement IDs |
+| --- | --- | --- |
+| `Routing/CookieConsentRouteLoader.php` | `nowo_cookie_consent` route loader, `web_ui.route_prefix` | FR-ROUT-002 |
+| `Controller/CookieConsentPrefixRedirectController.php` | 301 / 308 redirects of the old admin paths | FR-ROUT-003 |
+
 ## Coverage summary
 
 | Category | Files | Mapped |
@@ -246,6 +281,11 @@ Co-located Vitest sources under `src/` (compiled/tested in CI; not shipped to Pa
 | Resources (YAML/CSS/JS/i18n/Twig) | 33 | 33 |
 | PHP classes | 109 | 109 |
 | Sources added 1.33–1.34 (sweep 2026-11-22) | 8 | 8 |
-| **Total production sources** | **204** | **204** |
+| Process cache of the consent profiles (2.4.0) | 9 | 9 |
+| Illustrations (2.2) | 9 | 9 |
+| Admin route prefix (2.3.0) | 2 | 2 |
+| **Total production sources** | **224** | **224** |
 
-Audit command: `git ls-files src | wc -l` → **204** (2026-11-25, 2.0.0 branch rebased on 1.36.1 + main; 1.35–1.36 added files, 2.0 removed `AdminChrome`, `CookieHandlerInterface`, `CookieConsentConfigSettingsType`, `CookieConsentHostFlushNoticePass`, `CookieConsentHostFlushReporter` and added `CookieConsentRemovedPortsPass`, `BundleManagerGuard`; co-located Vitest files included as `FR-TEST-TS-001`). The category rows above are not re-split; the total is the verified file count and every tracked file under `src/` is named in this inventory (checked file by file).
+Audit command: `git ls-files src | wc -l` → **224** (2026-12-30, 2.4.0). The category rows above are not re-split; the total
+is the verified file count and every tracked file under `src/` is named in this inventory (checked by script). Co-located
+Vitest files are included.

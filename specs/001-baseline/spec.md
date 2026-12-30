@@ -55,6 +55,24 @@ GDPR **cookie consent** for Symfony: modal with category toggles, granular per-c
 - **FR-DI-002**: `SystemClock` implements `Psr\Clock\ClockInterface` when the host does not provide a clock.
 - **FR-SEC-001**: Admin access checker interface + configurable/allow-all implementations; `CookieConsentSecurityPass`; `CookieConsentAdminAccessSubscriber` enforces roles on admin CRUD (demo may use allow-all).
 
+### Process cache of the consent profiles (2.4)
+
+- **FR-CACHE-001**: Opt-in `process_cache` (off by default): one snapshot of the enabled profiles and translations per
+  process behind a random generation token in a shared PSR-6 pool; not kept when loaded in a transaction, over
+  `max_bytes` or while the pool fails; reloaded after `max_age`.
+- **FR-CACHE-002**: Read methods hydrate fresh unmanaged copies per request; edit paths keep the ORM.
+- **FR-CACHE-003**: A write deletes the token at once and again after the outermost commit; public invalidator, console
+  command and site backup restore events; a pool failure is logged and never fails the write.
+- **FR-CACHE-004**: Build checks: the pool is a service; a pool not shared across processes gives a warning.
+
+### Illustrations (2.2)
+
+- **FR-ILL-001**: Pictures for the preferences bubble and the modal header: same-origin path or `https` on the request
+  origin, `.webp`, `.avif`, `.png` or `.svg`; optional dark variant and SVG ornament.
+- **FR-ILL-002**: Provider port first, then `illustration.<slot>`; a failing or invalid answer never breaks the page.
+- **FR-ILL-003**: Rendered through `<img>` with markup hooks; `motion: subtle` plays one pop after a choice, only
+  without a reduced-motion preference; `data-nowo-cc-motion="none"` turns motion off (2.3).
+
 ### Entities & repositories
 
 - **FR-ORM-001**: Config, config translations, cookie definitions, definition translations, consent logs.
@@ -69,6 +87,12 @@ GDPR **cookie consent** for Symfony: modal with category toggles, granular per-c
 - **FR-WORKER-001**: Shared services must not capture `Request`, user, locale or consent state across requests when the kernel is not reset (`reset_kernel false` / scenario B).
 - **FR-WORKER-002**: Memoizing services (`CookieConsentConfigResolver`, `CookieInventoryProvider`, `CookieConsentConfigRepository`) implement `ResetInterface` and are cleared by `CookieConsentRuntimeCacheResetSubscriber` on every main `kernel.request`.
 - **FR-WORKER-003**: Database profile copy is exposed via `nowo_cookie_consent_trans()`; do not register per-request catalogues with `Translator::addResource()`.
+
+### Enums and locale
+
+- **FR-ENUM-001**: Constants of the optional categories, the consent cookie names and the default disabled routes.
+- **FR-LOCALE-001**: `LocaleResolver` resolves the modal locale from the request within the enabled locales, with
+  `Accept-Language` detection and a default.
 
 ### Controllers
 
@@ -91,17 +115,32 @@ GDPR **cookie consent** for Symfony: modal with category toggles, granular per-c
 ### Twig
 
 - **FR-TWIG-001**: Path pass; `CookieConsentTwigExtension`, `CmpUxTwigExtension`, `CookieConsentAdminTwigExtension`, `CookieConsentTranslationTwigExtension`.
+- **FR-TWIG-002**: Twig functions of the modal (`CookieConsentTwigExtension`), its UX options (`CmpUxTwigExtension`)
+  and the admin global (`CookieConsentAdminTwigExtension`).
 - **FR-TWIG-003**: Bootstrap/Tailwind modal, admin views, form themes.
 
 ### Frontend (TypeScript)
 
-- **FR-UI-001–015**: Modal entry, category/granular toggles, iframe manager, step wizard, theme/visual config, diagnostics, logger.
+- **FR-UI-001**: Runtime config merge (`apply-config.ts`).
+- **FR-UI-002**: Theme application (`apply-theme.ts`).
+- **FR-UI-003**: Visual config (`apply-visual-config.ts`).
+- **FR-UI-004**: Category toggles (`category-toggles.ts`).
+- **FR-UI-005**: Modal styles (`cookie-consent.css`).
+- **FR-UI-006**: Modal entrypoint (`cookie-consent.ts`).
+- **FR-UI-007**: CustomEvent polyfill (`custom-event-polyfill.ts`).
+- **FR-UI-008**: Diagnostics hooks (`diagnostics.ts`).
+- **FR-UI-009**: Form serialization (`form-serializer.ts`).
+- **FR-UI-010**: Per-cookie toggles (`granular-cookie-toggles.ts`).
+- **FR-UI-011**: Blocked iframe manager (`iframe-manager.ts`).
+- **FR-UI-013**: Step wizard UI (`step-manager.ts`).
 - **FR-UI-014**: `intro-more.ts` + `_intro_more.html.twig` — "Show more" toggle of the clamped first-layer intro on phones (1.23).
 - **FR-UI-015**: `motion.ts` — close with a fade and a timer fallback; immediate close without a transition.
 - **FR-UI-012**: `logger.ts` — one "script loaded" console line with the readable build time (`build-info.json`), printed once per page and name (once-guard on `globalThis`), silenced by `<html data-nowo-console="quiet">` or `globalThis.NOWO_CONSOLE = 'quiet'` (REQ-ASSETS-005). Every other line (init, config fetch, consent saved, warnings) prints only while the debug flag is on (`data-nowo-debug="true"` on the modal or `<html data-nowo-console="debug">`, read by `cookie-consent.ts` through `isDiagnosticsDebug()` into `setDebug()`) and never in quiet mode (since 2.0.0, ZBN-L1; `alwaysLog` is no longer used by the bundle entry).
+- **FR-UI-016**: Bubble clearance (2.1): `data-nowo-cookie-consent-bubble="clear"` reserves bottom padding and scroll
+  padding; size and offset host tokens.
 - **FR-BUILD-001**: Vite output `nowo-consent-modal.js`.
 - **FR-SEC-002**: `csrf.ts` — SameOrigin CSRF helpers for XHR consent posts.
-- **FR-TEST-TS-001**: Co-located Vitest under `src/Resources/assets/src/*.test.ts` (16 files).
+- **FR-TEST-TS-001**: Co-located Vitest under `src/Resources/assets/src/*.test.ts` (22 files).
 
 ### i18n & assets
 
@@ -113,6 +152,10 @@ GDPR **cookie consent** for Symfony: modal with category toggles, granular per-c
 ### Routing & DI
 
 - **FR-ROUT-001**: `routing.yaml`.
+- **FR-ROUT-002**: The `nowo_cookie_consent` route loader moves the admin routes to `web_ui.route_prefix` (default
+  `/cookie-consent-config`, validated at build), route names unchanged (2.3).
+- **FR-ROUT-003**: With another prefix and `route_prefix_redirects`, old paths redirect (301 / 308) after the admin
+  access check.
 - **FR-DI-001**: `services.yaml`.
 
 
@@ -153,7 +196,7 @@ GDPR **cookie consent** for Symfony: modal with category toggles, granular per-c
 
 ## Success Criteria
 
-- **SC-001**: **204/204** files under `src/` mapped in [`code-inventory.md`](code-inventory.md) (includes 19 co-located Vitest files; audited 2026-11-25, 2.0.0 branch).
+- **SC-001**: **224/224** files under `src/` mapped in [`code-inventory.md`](code-inventory.md) (includes 22 co-located Vitest files; audited 2026-12-30, 2.4.0).
 - **SC-002**: Config keys match `docs/CONFIGURATION.md`.
 - **SC-003**: `composer qa`, `pnpm test`, PHPUnit, PHPStan pass.
 - **SC-004**: FrankenPHP worker scenario B (`reset_kernel false`) viable per [`docs/FRANKENPHP-WORKER-AUDIT.md`](../../docs/FRANKENPHP-WORKER-AUDIT.md).
