@@ -170,6 +170,7 @@ final class NowoCookieConsentExtension extends Extension implements PrependExten
         $configuration = new Configuration();
         $config        = $this->processConfiguration($configuration, $configs);
         self::assertLiteralBoolean('security.allow_unauthenticated', $config['security']['allow_unauthenticated']);
+        self::assertLiteralBoolean('web_ui.enabled', $config['web_ui']['enabled']);
 
         $tablePrefix = trim((string) ($config['doctrine']['table_prefix'] ?? ''));
 

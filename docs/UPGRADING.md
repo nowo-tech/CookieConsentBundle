@@ -187,6 +187,10 @@ when@dev:
             allow_unauthenticated: true # local demos only
 ```
 
+**`web_ui.enabled` as an environment variable** now stops the build too, with `"nowo_cookie_consent.web_ui.enabled" must
+be a literal true or false`. Until now it counted as `true`: the consent admin pages stayed on also with the variable at
+`0`. If you meant to turn them off, write `false`; per environment, use `when@<env>`.
+
 **Users without the right role get 403 from the consent admin pages from now on. Check the consent profiles for changes you
 do not know.** Clear and warm up the cache of each environment before you deploy.
 
