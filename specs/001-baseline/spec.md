@@ -5,7 +5,8 @@
 
 **Package**: `nowo-tech/cookie-consent-bundle`  
 **Configuration root**: `nowo_cookie_consent`  
-**Code inventory**: [`code-inventory.md`](code-inventory.md)
+**Code inventory**: [`code-inventory.md`](code-inventory.md)  
+**Integrator specification**: [`docs/SPEC-DRIVEN-DEVELOPMENT.md`](../../docs/SPEC-DRIVEN-DEVELOPMENT.md) (integrator docs: [installation](../../docs/INSTALLATION.md), [configuration](../../docs/CONFIGURATION.md), [usage](../../docs/USAGE.md))
 
 ---
 
@@ -192,6 +193,14 @@ GDPR **cookie consent** for Symfony: modal with category toggles, granular per-c
 - **FR-PROV-002**: Idempotent by natural keys compared byte for byte (REQ-SEC-006); only the settings given are written; nothing is deleted; a changed row advances its `row_version`. Writes go through the port's own `PrivateEntityManager` (`nowo_cookie_consent.provisioner_entity_manager`, source resolved by `CookieConsentProvisionerPass`) in one runner transaction, dropped after every call: the application's managers are never flushed, cleared or reset (REQ-RUNTIME-002).
 - **FR-PROV-003**: `ProvisioningLock` serializes provisioning calls with a bounded wait (MySQL / MariaDB `GET_LOCK()` before the transaction; PostgreSQL `pg_try_advisory_xact_lock()` in the call's own READ COMMITTED transaction since 1.36.1; inside a caller transaction refused on MySQL / MariaDB and READ COMMITTED only on PostgreSQL); the enabled profiles are read `FOR UPDATE` and a created default clears the other defaults; unique-key and lock conflicts are retried outside a transaction (REQ-RUNTIME-003).
 - **FR-PROV-004**: The modal renders the privacy link through `nowo_cookie_consent_privacy_url()`: a route that cannot be generated logs a warning and omits the link instead of failing the page.
+---
+
+## Assumptions
+
+- The host application includes the bundle Twig output and public assets on the pages that need consent.
+- Doctrine ORM is available when `use_logger` or `use_database_config` is enabled.
+- The host application protects the admin routes with its own authentication.
+
 ---
 
 ## Success Criteria
