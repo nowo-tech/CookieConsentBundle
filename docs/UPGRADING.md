@@ -3,6 +3,7 @@
 ## Table of contents
 
 - [Unreleased](#unreleased)
+- [To 2.4.1](#to-241)
 - [To 2.4.0](#to-240)
 - [To 2.3.0](#to-230)
 - [To 2.2.1](#to-221)
@@ -171,6 +172,14 @@
 - [Getting help](#getting-help)
 
 ## Unreleased
+
+## To 2.4.1
+
+From **2.4.0**:
+
+```bash
+composer update nowo-tech/cookie-consent-bundle
+```
 
 From **2.4.0**. No database schema change. Nothing to do when the options below are unset, literals or a `%parameter%` that
 holds a literal.
