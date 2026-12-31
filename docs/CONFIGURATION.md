@@ -255,7 +255,7 @@ nowo_cookie_consent:
 
 | Key | Default | Description |
 |-----|---------|-------------|
-| `web_ui.enabled` | `true` | Admin UI on/off (admin routes answer 404 when `false`) |
+| `web_ui.enabled` | `true` | Admin UI on/off (admin routes answer 404 when `false`). Literal value only: `%env(...)%` is refused |
 | `web_ui.layout_template` | `null` | Per-bundle layout override; `null` = UiKit `nowo_ui_kit.layouts.admin` (REQ-UI-003) |
 | `web_ui.templates.<page>` | `{}` | Per-page template override: `cookie_definition_index`, `cookie_definition_form`, `settings` |
 | `web_ui.list_page_size` | `20` | Page size of admin lists |
@@ -263,7 +263,7 @@ nowo_cookie_consent:
 | `web_ui.route_prefix_redirects` | `true` | 2.3: with another prefix, the old paths redirect (301 / 308) after the same access check |
 | `security.access_checker` | `null` | Service id implementing `CookieConsentAccessCheckerInterface` |
 | `security.access_roles` | `[ROLE_ADMIN]` | Roles allowed in the admin (empty = deny) |
-| `security.allow_unauthenticated` | `false` | Demo/dev only |
+| `security.allow_unauthenticated` | `false` | Demo/dev only. Literal `true` or `false`, or a `%parameter%` that holds one: it is read while the container is built, so `%env(bool:NAME)%` is refused. Use `when@dev` or `config/packages/dev/` to set it per environment. |
 
 ### GDPR personal data (`personal_data`)
 
@@ -1048,7 +1048,7 @@ blocks and view-model fields: [TEMPLATES.md](TEMPLATES.md).
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `web_ui.enabled` | `true` | Enables the admin UI (access enforced by `CookieConsentAdminAccessSubscriber`). When `false`, admin routes answer 404 |
+| `web_ui.enabled` | `true` | Enables the admin UI (access enforced by `CookieConsentAdminAccessSubscriber`). When `false`, admin routes answer 404. Literal value only |
 | `web_ui.layout_template` | `null` | Per-bundle layout override. `null` = `nowo_ui_kit.layouts.admin` (default `@NowoUiKit/layout/admin.html.twig`). The layout must render the UiKit canonical blocks (`nowo_ui_content`, `nowo_ui_page_header`, `nowo_ui_flashes`, …). The 1.x value `@NowoCookieConsentBundle/admin/layout.html.twig` is treated as `null` |
 | `web_ui.templates.<page>` | `{}` | Per-page template (`cookie_definition_index`, `cookie_definition_form`, `settings`): a thin template extending `@!NowoCookieConsentBundle/…` that overrides a data block. Unknown pages fail at compile time |
 | `web_ui.list_page_size` | `20` | Page size for cookie definition admin lists |

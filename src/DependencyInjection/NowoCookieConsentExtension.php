@@ -59,6 +59,7 @@ use Nowo\UiKitBundle\Theme\ThemeSlots;
 use Nowo\UserKitBundle\PersonalData\PersonalDataEraserInterface as UserKitPersonalDataEraserInterface;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\Asset\Package;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\DependencyInjection\Argument\IteratorArgument;
@@ -76,6 +77,7 @@ use function array_key_exists;
 use function class_exists;
 use function interface_exists;
 use function is_array;
+use function is_bool;
 use function is_string;
 use function sprintf;
 
@@ -167,6 +169,8 @@ final class NowoCookieConsentExtension extends Extension implements PrependExten
     {
         $configuration = new Configuration();
         $config        = $this->processConfiguration($configuration, $configs);
+        self::assertLiteralBoolean('security.allow_unauthenticated', $config['security']['allow_unauthenticated']);
+        self::assertLiteralBoolean('web_ui.enabled', $config['web_ui']['enabled']);
 
         $tablePrefix = trim((string) ($config['doctrine']['table_prefix'] ?? ''));
 
@@ -682,6 +686,17 @@ final class NowoCookieConsentExtension extends Extension implements PrependExten
     }
 
     /**
+     * Options that decide what the container holds: an environment variable is a placeholder string here, so its value is
+     * not known.
+     */
+    private static function assertLiteralBoolean(string $path, mixed $value): void
+    {
+        if (!is_bool($value)) {
+            throw new InvalidConfigurationException(sprintf('"%s.%s" must be a literal true or false (or a %%parameter%% that holds one): it is read while the container is built, so an environment variable such as "%%env(bool:NAME)%%" cannot change it. To set it per environment, use when@<env> or config/packages/<env>/.', Configuration::ALIAS, $path));
+        }
+    }
+
+    /**
      * @param array{access_checker: ?string, access_roles: list<string>, allow_unauthenticated: bool} $security
      */
     private function registerAccessChecker(ContainerBuilder $container, array $security): void
@@ -696,7 +711,7 @@ final class NowoCookieConsentExtension extends Extension implements PrependExten
         $hasAuthorizationChecker = $container->hasDefinition('security.authorization_checker')
             || $container->hasAlias('security.authorization_checker');
 
-        if ($security['allow_unauthenticated'] && !$hasAuthorizationChecker) {
+        if ($security['allow_unauthenticated'] === true && !$hasAuthorizationChecker) {
             $accessCheckerId = 'nowo_cookie_consent.access_checker.allow_all';
             $container->setDefinition($accessCheckerId, new Definition(AllowAllCookieConsentAccessChecker::class));
             $container->setAlias(CookieConsentAccessCheckerInterface::class, $accessCheckerId);

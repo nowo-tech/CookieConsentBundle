@@ -111,6 +111,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`security.allow_unauthenticated` takes a literal value.** It is read while the container is built, so the value of an
+  environment variable (`%env(bool:NAME)%`) was not taken into account. The build now stops with a message that names the
+  option. A literal, or a `%parameter%` that holds a literal, works as before. See [UPGRADING](UPGRADING.md#unreleased).
+- **`web_ui.enabled` takes a literal value** for the same reason: with an environment variable the pages were always on.
+  The build now stops with a message that names the option.
+
 ## [2.4.0] - 2026-12-28
 
 Target: 2.4.0 (minor, opt-in, no breaking change).
